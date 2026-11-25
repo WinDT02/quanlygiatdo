@@ -5,6 +5,7 @@ import { getErrorMessage } from '../../api/axiosClient';
 import Modal from '../common/Modal';
 import { Alert } from '../common/Toast';
 import Field from '../auth/Field';
+import AddressAutocomplete from '../common/AddressAutocomplete';
 import SubmitButton from '../auth/SubmitButton';
 
 /** Creates a login account with role EMPLOYEE. Leave the password empty and the server generates one. */
@@ -57,7 +58,7 @@ export default function EmployeeFormModal({ onClose, onCreated }) {
         <Field label="Họ và tên" icon={User} value={form.fullName} onChange={set('fullName')} error={errors.fullName} placeholder="Nguyễn Văn A" />
         <Field label="Email đăng nhập" icon={Mail} type="email" value={form.email} onChange={set('email')} error={errors.email} placeholder="nhanvien@example.com" />
         <Field label="Số điện thoại (không bắt buộc)" icon={Phone} type="tel" value={form.phone} onChange={set('phone')} error={errors.phone} />
-        <Field label="Địa chỉ (không bắt buộc)" icon={MapPin} value={form.address} onChange={set('address')} error={errors.address} />
+        <AddressAutocomplete label="Địa chỉ (không bắt buộc)" icon={MapPin} value={form.address} onChange={(v) => setForm((f) => ({ ...f, address: v }))} error={errors.address} />
         <Field label="Mật khẩu (không bắt buộc)" icon={Lock} type="password" autoComplete="new-password" value={form.password} onChange={set('password')} error={errors.password} hint="Để trống để hệ thống tự tạo mật khẩu ngẫu nhiên và hiển thị một lần." />
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} disabled={saving} className="rounded-lg px-4 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-100">Hủy</button>

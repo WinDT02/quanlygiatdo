@@ -7,6 +7,7 @@ import { ROLE_LABELS } from '../config/navigation';
 import { Alert, useToast } from '../components/common/Toast';
 import Field from '../components/auth/Field';
 import SubmitButton from '../components/auth/SubmitButton';
+import AddressAutocomplete from '../components/common/AddressAutocomplete';
 
 const PHONE_RE = /^[0-9+\-\s]{8,20}$/;
 
@@ -70,7 +71,7 @@ function ProfileForm({ profile, onSaved }) {
       {hasContact && (
         <>
           <Field label="Số điện thoại" icon={Phone} type="tel" value={form.phone} onChange={set('phone')} error={errors.phone} autoComplete="tel" />
-          <Field label="Địa chỉ mặc định" icon={MapPin} value={form.address} onChange={set('address')} error={errors.address} autoComplete="street-address"
+          <AddressAutocomplete label="Địa chỉ mặc định" icon={MapPin} value={form.address} onChange={(v) => setForm((f) => ({ ...f, address: v }))} error={errors.address}
             hint={profile.role === 'CUSTOMER' ? 'Được điền sẵn khi bạn đặt giặt với hình thức giao nhận tận nơi.' : undefined} />
         </>
       )}

@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { Alert } from '../components/common/Toast';
 import AuthLayout from '../components/auth/AuthLayout';
 import Field from '../components/auth/Field';
+import AddressAutocomplete from '../components/common/AddressAutocomplete';
 import GoogleLoginButton from '../components/auth/GoogleLoginButton';
 import SubmitButton from '../components/auth/SubmitButton';
 import VerifyOtpPanel from '../components/auth/VerifyOtpPanel';
@@ -143,7 +144,7 @@ export default function Register() {
         <Field label="Họ và tên" icon={User} autoComplete="name" placeholder="Nguyễn Văn A" value={form.fullName} onChange={update('fullName')} error={fieldErrors.fullName} />
         <Field label="Email" icon={Mail} type="email" autoComplete="email" placeholder="ban@example.com" value={form.email} onChange={update('email')} error={fieldErrors.email} />
         <Field label="Số điện thoại (không bắt buộc)" icon={Phone} type="tel" autoComplete="tel" placeholder="0912345678" value={form.phone} onChange={update('phone')} error={fieldErrors.phone} />
-        <Field label="Địa chỉ (không bắt buộc)" icon={MapPin} autoComplete="street-address" placeholder="Số nhà, đường, phường, quận" value={form.address} onChange={update('address')} error={fieldErrors.address} />
+        <AddressAutocomplete label="Địa chỉ (không bắt buộc)" icon={MapPin} value={form.address} onChange={(v) => setForm((f) => ({ ...f, address: v }))} error={fieldErrors.address} />
         <Field label="Mật khẩu" icon={Lock} type="password" autoComplete="new-password" placeholder="Từ 6 ký tự" value={form.password} onChange={update('password')} error={fieldErrors.password} />
         <Field label="Nhập lại mật khẩu" icon={Lock} type="password" autoComplete="new-password" placeholder="Nhập lại mật khẩu" value={form.confirmPassword} onChange={update('confirmPassword')} error={fieldErrors.confirmPassword} />
 

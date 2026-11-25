@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Loader2, MapPin, Minus, Plus, Shirt, Tag, Truck, Store, X } from 'lucide-react';
+import { CheckCircle2, Loader2, Minus, Plus, Shirt, Tag, Truck, Store, X } from 'lucide-react';
 import { checkPromotion, createOrder, fetchPromotions, fetchServices, redirectToVnpay } from '../api/laundryApi';
 import { getErrorMessage } from '../api/axiosClient';
 import { useAuth } from '../context/AuthContext';
@@ -8,6 +8,7 @@ import { SHIPPING_FEE } from '../config/orders';
 import { formatVND, toBackendDateTime, toDateTimeLocalValue } from '../utils/format';
 import { Alert, useToast } from '../components/common/Toast';
 import OrderConfirmModal from '../components/booking/OrderConfirmModal';
+import AddressAutocomplete from '../components/common/AddressAutocomplete';
 
 const MAX_QUANTITY = 1000;
 
@@ -284,23 +285,13 @@ export default function BookingPage() {
 
             <div className="mt-4 space-y-4">
               {deliveryMethod === 'PICKUP' ? (
-                <div>
-                  <label htmlFor="pickup-address" className="mb-1 block text-sm font-medium text-gray-700">Địa chỉ lấy đồ</label>
-                  <div className="relative">
-                    <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                    <input id="pickup-address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Số nhà, đường, phường, quận" className={`w-full rounded-lg border py-2.5 pl-9 pr-3 text-sm outline-none focus:ring-2 ${errors.address ? 'border-red-400 focus:ring-red-200' : 'border-gray-300 focus:border-blue-500 focus:ring-blue-200'}`} />
-                  </div>
-                  {errors.address && <p className="mt-1 text-xs text-red-600">{errors.address}</p>}
-                </div>
+                <AddressAutocomplete id="pickup-address" label="Địa chỉ lấy đồ" value={address} onChange={setAddress} error={errors.address} />
               ) : (
                 <Alert variant="info">Bạn mang đồ đến tiệm theo địa chỉ ở cuối trang. Đơn sẽ lưu địa chỉ tiệm.</Alert>
               )}
 
-              <div>
-                <label htmlFor="return-address" className="mb-1 block text-sm font-medium text-gray-700">Địa chỉ giao trả (nếu khác địa chỉ lấy đồ)</label>
-                <input id="return-address" value={returnAddress} onChange={(e) => setReturnAddress(e.target.value)} placeholder="Để trống nếu giao trả cùng địa chỉ / tự đến lấy" className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200" />
-                <p className="mt-1 text-xs text-gray-400">Địa chỉ này được ghi vào ghi chú đơn hàng để nhân viên biết.</p>
-              </div>
+              <AddressAutocomplete id="return-address" label="Địa chỉ giao trả (nếu khác địa chỉ lấy đồ)" value={returnAddress} onChange={setReturnAddress}
+                placeholder="Để trống nếu giao trả cùng địa chỉ / tự đến lấy" hint="Địa chỉ này được ghi vào ghi chú đơn hàng để nhân viên biết." />
 
               <div>
                 <label htmlFor="pickup-time" className="mb-1 block text-sm font-medium text-gray-700">Thời gian hẹn lấy đồ (không bắt buộc)</label>
