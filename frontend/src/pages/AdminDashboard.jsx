@@ -12,7 +12,7 @@ const RANGES = [
   { key: 'week', label: '7 ngày qua' },
   { key: 'month', label: 'Tháng này' },
 ];
-const SERIES_DAYS = 31; // one request covers today, 7 days and any month
+const SERIES_DAYS = 31; // một request lo cả hôm nay, 7 ngày và bất kỳ tháng nào
 
 function KpiCard({ icon: Icon, label, value, hint, tone = 'bg-blue-50 text-blue-600' }) {
   return (
@@ -49,11 +49,11 @@ export default function AdminDashboard() {
 
   const view = useMemo(() => {
     if (!stats) return null;
-    const series = stats.revenueLast7Days; // oldest day first; 31 entries (or 7 if the backend was not updated)
+    const series = stats.revenueLast7Days; // ngày cũ nhất trước; 31 phần tử (hoặc 7 nếu backend chưa được cập nhật)
     const dayOfMonth = new Date().getDate();
     const wanted = { today: 1, week: 7, month: dayOfMonth }[range];
     const inRange = series.slice(-Math.min(wanted, series.length));
-    const chartData = range === 'today' ? series.slice(-7) : inRange; // "today" is shown against the last 7 days
+    const chartData = range === 'today' ? series.slice(-7) : inRange; // "hôm nay" được hiển thị so với 7 ngày qua
     const customers = range === 'today'
       ? { value: stats.newCustomersToday, label: 'Khách hàng mới hôm nay' }
       : { value: stats.newCustomersLast7Days, label: 'Khách hàng mới 7 ngày qua' };

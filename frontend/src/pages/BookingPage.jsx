@@ -4,7 +4,7 @@ import { CheckCircle2, Loader2, Minus, Plus, Shirt, Tag, Truck, Store, X } from 
 import { checkPromotion, createOrder, fetchPromotions, fetchServices, redirectToVnpay } from '../api/laundryApi';
 import { getErrorMessage } from '../api/axiosClient';
 import { useAuth } from '../context/AuthContext';
-import { SHIPPING_FEE } from '../config/orders';
+import { OVERWEIGHT_FEE_PER_KG, SHIPPING_FEE } from '../config/orders';
 import { formatVND, toBackendDateTime, toDateTimeLocalValue } from '../utils/format';
 import { Alert, useToast } from '../components/common/Toast';
 import OrderConfirmModal from '../components/booking/OrderConfirmModal';
@@ -14,7 +14,7 @@ const MAX_QUANTITY = 1000;
 
 /**
  * - / + buttons and a number box. Going below 1 removes the service from the order (parent shows "Chọn" again).
- * The box keeps its own text while typing, so the field can be emptied and retyped without the row disappearing.
+ * Ô giữ chữ riêng khi đang gõ, nên có thể xóa trắng rồi gõ lại mà dòng không biến mất.
  */
 function QuantityControl({ value, onChange }) {
   const [draft, setDraft] = useState(String(value));
@@ -58,14 +58,14 @@ export default function BookingPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  // ---- catalogue ----
+  // ---- danh mục ----
   const [services, setServices] = useState([]);
   const [servicesLoading, setServicesLoading] = useState(true);
   const [servicesError, setServicesError] = useState('');
   const [promotions, setPromotions] = useState([]);
 
   // ---- form ----
-  const [quantities, setQuantities] = useState({}); // { [serviceId]: quantity }
+  const [quantities, setQuantities] = useState({}); // { [serviceId]: số lượng }
   const [deliveryMethod, setDeliveryMethod] = useState('PICKUP');
   const [address, setAddress] = useState(user?.address ?? '');
   const [returnAddress, setReturnAddress] = useState('');
@@ -73,13 +73,13 @@ export default function BookingPage() {
   const [pickupTime, setPickupTime] = useState('');
   const [errors, setErrors] = useState({});
 
-  // ---- promotion ----
+  // ---- khuyến mãi ----
   const [promoInput, setPromoInput] = useState('');
-  const [promo, setPromo] = useState(null); // { code, title, percent } once the server said it is valid
+  const [promo, setPromo] = useState(null); // { code, title, percent } khi server đã xác nhận mã hợp lệ
   const [promoMessage, setPromoMessage] = useState(null); // { ok, text }
   const [promoChecking, setPromoChecking] = useState(false);
 
-  // ---- confirm / submit ----
+  // ---- xác nhận / gửi đơn ----
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -90,7 +90,7 @@ export default function BookingPage() {
     fetchServices()
       .then((list) => {
         setServices(list);
-        // /booking?service=3 (from the home page) starts with that service selected
+        // /booking?service=3 (từ trang chủ) bắt đầu với dịch vụ đó đã được chọn
         const preselected = Number(searchParams.get('service'));
         if (preselected && list.some((s) => s.id === preselected)) setQuantities({ [preselected]: 1 });
       })
@@ -104,7 +104,7 @@ export default function BookingPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // ---- derived numbers ----
+  // ---- các số tính ra ----
   const summary = useMemo(() => {
     const lines = services
       .filter((s) => (quantities[s.id] ?? 0) > 0)
@@ -126,7 +126,7 @@ export default function BookingPage() {
 
   const setQuantity = (id, value) => setQuantities((q) => ({ ...q, [id]: value }));
 
-  // ---- promotion ----
+  // ---- khuyến mãi ----
   const applyPromo = async (rawCode = promoInput) => {
     const code = rawCode.trim().toUpperCase();
     if (!code) return;
@@ -156,10 +156,10 @@ export default function BookingPage() {
     setPromoInput('');
   };
 
-  // ---- submit ----
+  // ---- gửi đơn ----
   const composedNote = () => {
     const parts = [];
-    if (returnAddress.trim()) parts.push(`Giao trả tại: ${returnAddress.trim()}`); // the backend has a single address field
+    if (returnAddress.trim()) parts.push(`Giao trả tại: ${returnAddress.trim()}`); // backend chỉ có một trường địa chỉ
     if (note.trim()) parts.push(note.trim());
     return parts.join('\n');
   };
@@ -201,7 +201,7 @@ export default function BookingPage() {
 
     if (method === 'VNPAY') {
       try {
-        await redirectToVnpay(order.id); // the browser leaves for VNPay
+        await redirectToVnpay(order.id); // trình duyệt chuyển sang VNPay
         return;
       } catch (e) {
         // the order exists; it can be paid later from "Đơn của tôi"
@@ -214,7 +214,7 @@ export default function BookingPage() {
     navigate('/my-orders', { replace: true, state: { openOrderId: order.id } });
   };
 
-  // ---- render ----
+  // ---- hiển thị ----
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <h1 className="text-2xl font-bold text-gray-900">Đặt giặt</h1>
@@ -222,7 +222,7 @@ export default function BookingPage() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
-          {/* 1. services */}
+          {/* 1. dịch vụ */}
           <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-100">
             <h2 className="flex items-center gap-2 font-semibold text-gray-900"><Shirt className="h-5 w-5 text-blue-600" /> 1. Chọn dịch vụ</h2>
             {errors.items && <p className="mt-2 text-sm text-red-600">{errors.items}</p>}
@@ -264,10 +264,14 @@ export default function BookingPage() {
                 })}
               </ul>
             )}
-            <p className="mt-2 text-xs text-gray-400">Số lượng là số nguyên. Khối lượng sẽ được tiệm cân lại khi nhận đồ.</p>
+            {services.some((s) => String(s.unit).toLowerCase() === 'gói') && (
+              <p className="mt-2 text-xs text-gray-400">
+                Giá gói đã gồm tối đa số ký ghi trên tên gói. Tiệm sẽ cân khi nhận đồ, phần vượt tính thêm {formatVND(OVERWEIGHT_FEE_PER_KG)}/kg và thu bằng tiền mặt khi trả đồ.
+              </p>
+            )}
           </section>
 
-          {/* 2. delivery */}
+          {/* 2. giao nhận */}
           <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-100">
             <h2 className="flex items-center gap-2 font-semibold text-gray-900"><Truck className="h-5 w-5 text-blue-600" /> 2. Giao nhận</h2>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -307,7 +311,7 @@ export default function BookingPage() {
             </div>
           </section>
 
-          {/* 3. promotion */}
+          {/* 3. khuyến mãi */}
           <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-100">
             <h2 className="flex items-center gap-2 font-semibold text-gray-900"><Tag className="h-5 w-5 text-blue-600" /> 3. Mã khuyến mãi</h2>
             {promo ? (
@@ -338,7 +342,7 @@ export default function BookingPage() {
           </section>
         </div>
 
-        {/* summary */}
+        {/* tóm tắt */}
         <aside className="lg:col-span-1">
           <div className="sticky top-20 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-100">
             <h2 className="font-semibold text-gray-900">Tóm tắt đơn hàng</h2>

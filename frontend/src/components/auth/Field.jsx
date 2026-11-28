@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 
-/** Labelled input with a left icon and an error line; type="password" gets a show/hide button. */
+/** Ô nhập có nhãn, biểu tượng bên trái và dòng báo lỗi; type="password" có thêm nút hiện/ẩn mật khẩu. */
 export default function Field({ label, icon: Icon, type = 'text', error, hint, ...inputProps }) {
   const id = useId();
   const [visible, setVisible] = useState(false);

@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 
-/** 403 JSON for authenticated users without the required role. */
+/** JSON 403 cho người dùng đã đăng nhập nhưng không có vai trò cần thiết. */
 @Component
 public class RestAccessDeniedHandler implements AccessDeniedHandler {
 

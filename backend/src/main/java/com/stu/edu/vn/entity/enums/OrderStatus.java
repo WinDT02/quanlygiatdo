@@ -1,13 +1,13 @@
 package com.stu.edu.vn.entity.enums;
 
 /**
- * Order lifecycle:
+ * Vòng đời đơn hàng:
  * <pre>
  * PENDING -> PROCESSING -> WASHING -> COMPLETED
  * PENDING / PROCESSING / WASHING -> CANCELLED
  * </pre>
- * PROCESSING may also go straight to COMPLETED (same as the legacy system).
- * COMPLETED and CANCELLED are terminal states.
+ * PROCESSING cũng có thể chuyển thẳng sang COMPLETED (giống hệ thống cũ).
+ * COMPLETED và CANCELLED là trạng thái cuối.
  */
 public enum OrderStatus {
     PENDING,

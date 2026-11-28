@@ -1,4 +1,4 @@
-/** Order statuses exactly as the backend defines them (OrderStatus enum). */
+/** Các trạng thái đơn đúng như backend định nghĩa (enum OrderStatus). */
 export const ORDER_STATUS = {
   PENDING: { label: 'Chờ xác nhận', badge: 'bg-amber-100 text-amber-700' },
   PROCESSING: { label: 'Đang xử lý', badge: 'bg-blue-100 text-blue-700' },
@@ -7,7 +7,7 @@ export const ORDER_STATUS = {
   CANCELLED: { label: 'Đã hủy', badge: 'bg-red-100 text-red-700' },
 };
 
-/** The normal life of an order, in order (CANCELLED is a side exit and is shown separately). */
+/** Vòng đời bình thường của một đơn, theo thứ tự (CANCELLED là lối thoát phụ và được hiện riêng). */
 export const ORDER_STEPS = ['PENDING', 'PROCESSING', 'WASHING', 'COMPLETED'];
 
 export const PAYMENT_STATUS = {
@@ -20,10 +20,16 @@ export const DELIVERY_LABELS = {
   DROP_OFF: 'Tự mang đến tiệm',
 };
 
-/** Shown in the booking form as an estimate; the server (app.order.shipping-fee) has the final say. */
+/** Hiện ở form đặt đơn như một ước tính; server (app.order.shipping-fee) mới là nơi quyết định cuối cùng. */
 export const SHIPPING_FEE = Number(import.meta.env.VITE_SHIPPING_FEE ?? 15000);
 
-/** VNPay vnp_ResponseCode -> message for the customer. */
+/**
+ * Phí phụ thu cho mỗi ký vượt quá gói, chỉ để hiển thị gợi ý.
+ * Số tiền thật do server tính theo app.order.overweight-fee-per-kg (mặc định 15000).
+ */
+export const OVERWEIGHT_FEE_PER_KG = Number(import.meta.env.VITE_OVERWEIGHT_FEE_PER_KG ?? 15000);
+
+/** VNPay vnp_ResponseCode -> thông báo cho khách. */
 export const VNPAY_MESSAGES = {
   '00': 'Giao dịch thành công',
   '07': 'Giao dịch bị nghi ngờ gian lận hoặc bất thường',

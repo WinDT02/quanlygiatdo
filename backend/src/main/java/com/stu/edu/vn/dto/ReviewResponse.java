@@ -4,7 +4,7 @@ import com.stu.edu.vn.entity.Review;
 
 import java.time.LocalDateTime;
 
-/** Public-safe view: only the reviewer's name, no e-mail or phone. */
+/** Chỉ trả thông tin công khai an toàn: tên người đánh giá, không có email hay số điện thoại. */
 public record ReviewResponse(
         Long id,
         Long orderId,
@@ -15,7 +15,7 @@ public record ReviewResponse(
         LocalDateTime repliedAt,
         LocalDateTime createdAt
 ) {
-    /** Call inside the @Transactional service method (reads lazy associations). */
+    /** Gọi bên trong phương thức service có @Transactional (vì đọc các quan hệ lazy). */
     public static ReviewResponse from(Review r) {
         return new ReviewResponse(
                 r.getId(),

@@ -22,7 +22,7 @@ function Card({ icon: Icon, title, children }) {
 
 function ProfileForm({ profile, onSaved }) {
   const toast = useToast();
-  const hasContact = profile.role !== 'ADMIN'; // an admin account has no phone / address on the server
+  const hasContact = profile.role !== 'ADMIN'; // tài khoản admin không có số điện thoại / địa chỉ trên server
   const [form, setForm] = useState({ fullName: profile.fullName ?? '', phone: profile.phone ?? '', address: profile.address ?? '' });
   const [errors, setErrors] = useState({});
   const [error, setError] = useState('');
@@ -146,7 +146,7 @@ export default function ProfilePage() {
 
   const handleSaved = (saved) => {
     setProfile(saved);
-    updateUser(saved); // Navbar and the booking form read the user from the auth context
+    updateUser(saved); // Navbar và form đặt đơn đọc user từ auth context
   };
 
   return (

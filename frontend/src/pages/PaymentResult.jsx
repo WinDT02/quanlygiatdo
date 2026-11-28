@@ -11,9 +11,9 @@ import { OrderStatusBadge, PaymentStatusBadge } from '../components/orders/Badge
 const MAX_CONFIRM_ATTEMPTS = 3;
 
 /**
- * VNPay -> backend (/api/payment/vnpay-callback) -> redirect here: /payment/result?status=success|failed|error&orderId=..&code=..
- * The query string only says what the browser was told. The truth is the order's paymentStatus from the server,
- * so a user cannot "fake" a success by editing the URL.
+ * VNPay -> backend (/api/payment/vnpay-callback) -> chuyển về đây: /payment/result?status=success|failed|error&orderId=..&code=..
+ * Chuỗi truy vấn chỉ cho biết trình duyệt được báo gì. Sự thật là paymentStatus của đơn trên server,
+ * nên người dùng không thể "giả" thành công bằng cách sửa URL.
  */
 export default function PaymentResult() {
   const [params] = useSearchParams();
@@ -43,7 +43,7 @@ export default function PaymentResult() {
 
   useEffect(() => load(), [load, attempt]);
 
-  // The redirect says "success" but the order is not PAID yet (the write may still be settling): look again, a few times.
+  // Redirect báo "success" nhưng đơn chưa PAID (có thể việc ghi vẫn đang hoàn tất): xem lại vài lần.
   const waitingForConfirmation = status === 'success' && order && order.paymentStatus !== 'PAID';
   useEffect(() => {
     if (!waitingForConfirmation || attempt >= MAX_CONFIRM_ATTEMPTS) return undefined;
@@ -62,10 +62,10 @@ export default function PaymentResult() {
     }
   };
 
-  // ---- which screen? ----
+  // ---- hiện màn hình nào? ----
   let view; // 'success' | 'pending' | 'failed' | 'error'
   if (order?.paymentStatus === 'PAID') view = 'success';
-  else if (!order) view = status === 'success' ? 'pending' : status === 'failed' ? 'failed' : 'error'; // order could not be loaded
+  else if (!order) view = status === 'success' ? 'pending' : status === 'failed' ? 'failed' : 'error'; // không tải được đơn
   else if (waitingForConfirmation) view = attempt >= MAX_CONFIRM_ATTEMPTS ? 'pending' : 'checking';
   else if (status === 'error' || !status) view = 'error';
   else view = 'failed';

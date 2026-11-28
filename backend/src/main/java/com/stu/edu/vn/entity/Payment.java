@@ -8,8 +8,8 @@ import lombok.experimental.SuperBuilder;
 import java.math.BigDecimal;
 
 /**
- * One payment attempt (VNPay). An order can have several attempts (failed / abandoned ones + at most one that counts).
- * {@code txnRef} is the vnp_TxnRef we send to VNPay; it is how the callback finds this row.
+ * Một lần thanh toán (VNPay). Một đơn có thể có nhiều lần thử (thất bại / bỏ dở + tối đa một lần có hiệu lực).
+ * {@code txnRef} là vnp_TxnRef ta gửi cho VNPay; callback dựa vào đó để tìm lại dòng này.
  */
 @Getter
 @Setter
@@ -31,7 +31,7 @@ public class Payment extends BaseEntity {
     @Column(name = "txn_ref", nullable = false, unique = true, length = 64)
     private String txnRef;
 
-    /** Amount in VND, copied from the order when the attempt was created. */
+    /** Số tiền (VND), sao chép từ đơn hàng lúc tạo lần thanh toán. */
     @Column(name = "amount", nullable = false, precision = 12, scale = 2)
     private BigDecimal amount;
 
@@ -40,18 +40,18 @@ public class Payment extends BaseEntity {
     @Builder.Default
     private PaymentStatus status = PaymentStatus.PENDING;
 
-    /** vnp_TransactionNo: VNPay's own transaction number. */
+    /** vnp_TransactionNo: mã giao dịch của riêng VNPay. */
     @Column(name = "gateway_txn_no", length = 50)
     private String gatewayTxnNo;
 
-    /** vnp_ResponseCode ("00" = success). */
+    /** vnp_ResponseCode ("00" = thành công). */
     @Column(name = "response_code", length = 10)
     private String responseCode;
 
     @Column(name = "bank_code", length = 20)
     private String bankCode;
 
-    /** vnp_PayDate as sent by VNPay (yyyyMMddHHmmss). */
+    /** vnp_PayDate do VNPay gửi (yyyyMMddHHmmss). */
     @Column(name = "pay_date", length = 14)
     private String payDate;
 }

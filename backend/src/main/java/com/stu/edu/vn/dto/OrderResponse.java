@@ -21,6 +21,9 @@ public record OrderResponse(
         BigDecimal totalAmount,
         String paymentStatus,        // UNPAID | PAID
         LocalDateTime paidAt,
+        Integer overweightKg,            // số ký vượt gói (0 = không vượt)
+        BigDecimal surchargeAmount,      // tiền phụ thu vượt cân, thu riêng bằng tiền mặt
+        LocalDateTime surchargePaidAt,   // null = chưa thu phụ thu
         String promotionCode,
         boolean reviewed,
         Long customerId,
@@ -29,7 +32,7 @@ public record OrderResponse(
         String employeeName,
         List<OrderItemResponse> items
 ) {
-    /** Must be called while the Hibernate session is open (inside the @Transactional service method). */
+    /** Phải gọi khi session Hibernate còn mở (bên trong phương thức service có @Transactional). */
     public static OrderResponse from(Order o) {
         return new OrderResponse(
                 o.getId(),
@@ -46,6 +49,9 @@ public record OrderResponse(
                 o.getTotalAmount(),
                 o.getPaymentStatus().name(),
                 o.getPaidAt(),
+                o.getOverweightKg(),
+                o.getSurchargeAmount(),
+                o.getSurchargePaidAt(),
                 o.getPromotion() != null ? o.getPromotion().getCode() : null,
                 o.isReviewed(),
                 o.getCustomer().getId(),

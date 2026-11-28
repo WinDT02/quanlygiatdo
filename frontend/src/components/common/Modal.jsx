@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
 
-/** Dialog: closes with Esc, the X button or a click on the dark background; stops the page behind from scrolling. */
+/** Hộp thoại: đóng bằng Esc, nút X hoặc bấm vào nền tối; chặn trang phía sau cuộn. */
 export default function Modal({ title, onClose, children, size = 'md', closeDisabled = false }) {
   useEffect(() => {
     const onKey = (event) => {

@@ -11,7 +11,7 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/** Body of POST /api/promotions and PUT /api/promotions/{id} (ADMIN). Dates are ISO, e.g. 2026-12-31T23:59:59. */
+/** Nội dung của POST /api/promotions và PUT /api/promotions/{id} (ADMIN). Ngày theo chuẩn ISO, ví dụ 2026-12-31T23:59:59. */
 public record PromotionRequest(
         @NotBlank(message = "Mã khuyến mãi không được để trống")
         @Pattern(regexp = "^[A-Za-z0-9_-]{3,50}$",
@@ -26,7 +26,7 @@ public record PromotionRequest(
 
         String description,
 
-        /** Optional, defaults to PROMOTION on create and keeps the current value on update. */
+        /** Không bắt buộc, mặc định PROMOTION khi tạo và giữ nguyên giá trị hiện tại khi cập nhật. */
         PromotionType type,
 
         @NotNull(message = "Phần trăm giảm không được để trống")
@@ -40,7 +40,7 @@ public record PromotionRequest(
         @NotNull(message = "Ngày kết thúc không được để trống")
         LocalDateTime endDate,
 
-        /** Optional, defaults to true on create and keeps the current value on update. */
+        /** Không bắt buộc, mặc định true khi tạo và giữ nguyên giá trị hiện tại khi cập nhật. */
         Boolean active
 ) {
 }

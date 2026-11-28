@@ -18,15 +18,15 @@ import Register from './pages/Register';
 import ServiceManagement from './pages/ServiceManagement';
 
 /**
- * Route map. Roles match the backend:
- *   CUSTOMER        -> booking, own orders
- *   ADMIN, EMPLOYEE -> order management
- *   ADMIN           -> dashboard, services, employees
+ * Bản đồ route. Các vai trò khớp với backend:
+ *   CUSTOMER        -> đặt đơn, xem đơn của mình
+ *   ADMIN, EMPLOYEE -> quản lý đơn hàng
+ *   ADMIN           -> thống kê, dịch vụ, nhân viên
  */
 export default function App() {
   return (
     <Routes>
-      {/* auth pages: full-screen, no Navbar/Footer. GuestRoute bounces logged-in users away (and handles the
+      {/* các trang xác thực: toàn màn hình, không có Navbar/Footer. GuestRoute đẩy người đã đăng nhập đi chỗ khác (và xử lý
           redirect right after login / OTP verification / Google sign-in) */}
       <Route element={<GuestRoute />}>
         <Route path="/login" element={<Login />} />
@@ -35,22 +35,22 @@ export default function App() {
       </Route>
 
       <Route element={<MainLayout />}>
-        {/* public */}
+        {/* công khai */}
         <Route index element={<HomePage />} />
 
-        {/* any logged-in user (VNPay sends the browser back here) */}
+        {/* mọi người đã đăng nhập (VNPay chuyển trình duyệt về đây) */}
         <Route element={<PrivateRoute />}>
           <Route path="payment/result" element={<PaymentResult />} />
           <Route path="profile" element={<ProfilePage />} />
         </Route>
 
-        {/* customer */}
+        {/* khách hàng */}
         <Route element={<PrivateRoute roles={['CUSTOMER']} />}>
           <Route path="booking" element={<BookingPage />} />
           <Route path="my-orders" element={<CustomerOrders />} />
         </Route>
 
-        {/* staff */}
+        {/* nhân viên */}
         <Route element={<PrivateRoute roles={['ADMIN', 'EMPLOYEE']} />}>
           <Route path="admin/orders" element={<OrderManagement />} />
         </Route>

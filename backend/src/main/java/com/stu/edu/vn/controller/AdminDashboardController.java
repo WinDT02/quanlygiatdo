@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** ADMIN only: everything under /api/admin/** is restricted in SecurityConfig. */
+/** Chỉ ADMIN: mọi thứ dưới /api/admin/** bị hạn chế trong SecurityConfig. */
 @RestController
 @RequestMapping("/api/admin/dashboard")
 @RequiredArgsConstructor

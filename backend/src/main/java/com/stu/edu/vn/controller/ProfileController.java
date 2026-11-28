@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Any logged-in user (SecurityConfig: anyRequest().authenticated()). Always acts on the caller's own account. */
+/** Mọi người dùng đã đăng nhập (SecurityConfig: anyRequest().authenticated()). Luôn thao tác trên tài khoản của chính người gọi. */
 @RestController
 @RequestMapping("/api/profile")
 @RequiredArgsConstructor

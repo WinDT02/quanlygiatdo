@@ -25,13 +25,13 @@ export default function Navbar() {
 
   const links = NAV_LINKS[isAuthenticated ? role : 'GUEST'] ?? NAV_LINKS.GUEST;
 
-  // close menus after navigating
+  // đóng các menu sau khi chuyển trang
   useEffect(() => {
     setMobileOpen(false);
     setMenuOpen(false);
   }, [location.pathname]);
 
-  // close the user menu when clicking outside
+  // đóng menu người dùng khi bấm ra ngoài
   useEffect(() => {
     const onClick = (event) => {
       if (menuRef.current && !menuRef.current.contains(event.target)) setMenuOpen(false);
@@ -48,7 +48,7 @@ export default function Navbar() {
           <span className="text-lg font-bold">Tiệm giặt sấy</span>
         </Link>
 
-        {/* desktop menu */}
+        {/* menu desktop */}
         <nav className="hidden items-center gap-1 md:flex">
           {links.map(({ to, label, icon: Icon, end }) => (
             <NavLink key={to} to={to} end={end} className={linkClass}>
@@ -113,7 +113,7 @@ export default function Navbar() {
           )}
         </div>
 
-        {/* mobile toggle */}
+        {/* nút bật/tắt trên mobile */}
         <button
           type="button"
           onClick={() => setMobileOpen((open) => !open)}
@@ -124,7 +124,7 @@ export default function Navbar() {
         </button>
       </div>
 
-      {/* mobile menu */}
+      {/* menu mobile */}
       {mobileOpen && (
         <div className="border-t border-gray-100 bg-white px-4 pb-4 pt-2 md:hidden">
           <nav className="flex flex-col gap-1">

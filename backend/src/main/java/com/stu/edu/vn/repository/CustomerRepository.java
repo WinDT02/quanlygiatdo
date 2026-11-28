@@ -14,6 +14,6 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
 
     boolean existsByUserId(Long userId);
 
-    /** Customers registered at or after {@code from} (dashboard "new customers"). */
+    /** Khách đăng ký vào hoặc sau {@code from} (mục "khách hàng mới" trên thống kê). */
     long countByCreatedAtGreaterThanEqual(LocalDateTime from);
 }

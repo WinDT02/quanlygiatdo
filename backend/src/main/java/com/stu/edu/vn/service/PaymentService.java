@@ -41,11 +41,11 @@ public class PaymentService {
     private final OrderRepository orderRepository;
     private final VNPayConfig vnPayConfig;
 
-    // ------------------------------------------------------------ create URL
+    // ------------------------------------------------------------ tạo URL
 
     /**
-     * Creates a payment attempt for the customer's own order and returns the VNPay URL to redirect to.
-     * The amount is read from the order in the database, never from the client.
+     * Tạo một lần thanh toán cho đơn của chính khách và trả URL VNPay để chuyển hướng tới.
+     * Số tiền được đọc từ đơn hàng trong database, không bao giờ lấy từ client.
      */
     @Transactional
     public CreatePaymentUrlResponse createVnpayUrl(UserPrincipal principal, Long orderId, String clientIp) {
@@ -53,7 +53,7 @@ public class PaymentService {
 
         Order order = orderRepository.findDetailedByIdAndDeletedFalse(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
-        // someone else's order looks exactly like a missing one
+        // đơn của người khác trông hệt như đơn không tồn tại
         if (!order.getCustomer().getUser().getId().equals(principal.getId())) {
             throw new ResourceNotFoundException("Không tìm thấy đơn hàng");
         }
@@ -71,7 +71,7 @@ public class PaymentService {
 
         LocalDateTime now = LocalDateTime.now(VIETNAM);
         LocalDateTime expiresAt = now.plusMinutes(PAYMENT_WINDOW_MINUTES);
-        String txnRef = "O" + orderId + "T" + now.format(TXN_SUFFIX);     // alphanumeric, unique per attempt
+        String txnRef = "O" + orderId + "T" + now.format(TXN_SUFFIX);     // chữ và số, duy nhất cho mỗi lần thanh toán
 
         paymentRepository.save(Payment.builder()
                 .order(order)
@@ -84,10 +84,10 @@ public class PaymentService {
         params.put("vnp_Version", "2.1.0");
         params.put("vnp_Command", "pay");
         params.put("vnp_TmnCode", vnPayConfig.getTmnCode());
-        params.put("vnp_Amount", amount.multiply(BigDecimal.valueOf(100)).toBigInteger().toString()); // VNPay: x100
+        params.put("vnp_Amount", amount.multiply(BigDecimal.valueOf(100)).toBigInteger().toString()); // VNPay: nhân 100
         params.put("vnp_CurrCode", "VND");
         params.put("vnp_TxnRef", txnRef);
-        params.put("vnp_OrderInfo", "Thanh toan don hang " + orderId);   // no accents / special characters
+        params.put("vnp_OrderInfo", "Thanh toan don hang " + orderId);   // không dấu / ký tự đặc biệt
         params.put("vnp_OrderType", "other");
         params.put("vnp_Locale", "vn");
         params.put("vnp_ReturnUrl", vnPayConfig.getReturnUrl());
@@ -101,12 +101,12 @@ public class PaymentService {
     // -------------------------------------------------------------- callback
 
     /**
-     * Processes what VNPay sends back (browser redirect to the return URL, or the server-to-server IPN).
-     * Idempotent: an attempt that is no longer PENDING is never changed again, so the redirect and the IPN
-     * can both arrive without double effects.
+     * Xử lý dữ liệu VNPay gửi về (trình duyệt chuyển hướng về return URL, hoặc IPN server-to-server).
+     * Idempotent: lần thanh toán không còn PENDING thì không bao giờ bị đổi nữa, nên cả chuyển hướng lẫn IPN
+     * đều có thể đến mà không gây tác dụng kép.
      * <p>
-     * Order of checks: signature -> payment exists -> amount matches -> still pending -> result code.
-     * Only a verified signature makes any field of the request trustworthy.
+     * Thứ tự kiểm tra: chữ ký -> giao dịch tồn tại -> số tiền khớp -> còn pending -> mã kết quả.
+     * Chỉ khi chữ ký được xác minh thì mọi trường của request mới đáng tin.
      */
     @Transactional
     public VnpayResult handleVnpayCallback(Map<String, String> params) {
@@ -151,7 +151,7 @@ public class PaymentService {
                 log.warn("Order {} was already PAID but attempt {} also succeeded - check for a refund", order.getId(), txnRef);
             }
         } else {
-            payment.setStatus(PaymentStatus.FAILED);     // the order stays UNPAID, the customer can try again
+            payment.setStatus(PaymentStatus.FAILED);     // đơn vẫn UNPAID, khách có thể thử lại
         }
         return new VnpayResult("00", "Confirm Success", success, order.getId(), responseCode);
     }

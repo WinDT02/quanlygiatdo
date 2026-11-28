@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
-/** Catalogue of laundry services (entity LaundryService, table "services"). */
+/** Danh mục dịch vụ giặt (entity LaundryService, bảng "services"). */
 @Service
 @RequiredArgsConstructor
 public class ServiceCatalogService {
@@ -27,7 +27,7 @@ public class ServiceCatalogService {
         return services.stream().map(ServiceResponse::from).toList();
     }
 
-    /** Anonymous users never see INACTIVE services (they get 404). */
+    /** Người dùng ẩn danh không bao giờ thấy dịch vụ INACTIVE (họ nhận 404). */
     @Transactional(readOnly = true)
     public ServiceResponse getById(Long id, boolean includeInactive) {
         LaundryService service = findOrThrow(id);
@@ -51,8 +51,8 @@ public class ServiceCatalogService {
     }
 
     /**
-     * Changing the price only affects future orders:
-     * existing order items keep the unit_price snapshot taken when they were created.
+     * Đổi giá chỉ ảnh hưởng các đơn sau này:
+     * các dòng đơn cũ giữ nguyên unit_price đã chụp lại lúc tạo.
      */
     @Transactional
     public ServiceResponse update(Long id, ServiceRequest request) {
@@ -68,7 +68,7 @@ public class ServiceCatalogService {
         return ServiceResponse.from(service);
     }
 
-    /** Soft delete: the row is kept (order_items reference it) and only marked INACTIVE. */
+    /** Xóa mềm: dòng được giữ lại (order_items tham chiếu tới nó) và chỉ bị đánh dấu INACTIVE. */
     @Transactional
     public void deactivate(Long id) {
         findOrThrow(id).setStatus(ServiceStatus.INACTIVE);

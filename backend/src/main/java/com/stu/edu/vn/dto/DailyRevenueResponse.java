@@ -3,7 +3,7 @@ package com.stu.edu.vn.dto;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/** One point of the 7-day revenue chart. Days without sales are returned with 0. */
+/** Một điểm của biểu đồ doanh thu 7 ngày. Ngày không có đơn trả về 0. */
 public record DailyRevenueResponse(
         LocalDate date,
         BigDecimal revenue,

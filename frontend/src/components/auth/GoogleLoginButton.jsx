@@ -6,7 +6,7 @@ const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 const SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
 
 let scriptPromise;
-/** Loads Google Identity Services once for the whole app. */
+/** Nạp Google Identity Services một lần cho cả ứng dụng. */
 function loadGoogleScript() {
   if (window.google?.accounts?.id) return Promise.resolve();
   if (!scriptPromise) {
@@ -17,7 +17,7 @@ function loadGoogleScript() {
       script.defer = true;
       script.onload = resolve;
       script.onerror = () => {
-        scriptPromise = undefined; // allow a retry
+        scriptPromise = undefined; // cho phép thử lại
         reject(new Error('Không tải được Google'));
       };
       document.head.appendChild(script);
@@ -27,19 +27,19 @@ function loadGoogleScript() {
 }
 
 /**
- * Official "Sign in with Google" button (Google Identity Services, no extra npm package).
- * Google gives us an ID token ("credential"); we send it to POST /auth/google, which verifies it and answers with
- * our own JWT + user (an AuthResponse), handed to `onSuccess`.
+ * Nút "Đăng nhập bằng Google" chính thức (Google Identity Services, không cần thêm gói npm).
+ * Google trả cho ta một ID token ("credential"); ta gửi nó tới POST /auth/google, nơi xác minh và trả về
+ * JWT + user của hệ thống (một AuthResponse), rồi chuyển cho `onSuccess`.
  *
- * Needs VITE_GOOGLE_CLIENT_ID in .env (the same Web client id as the backend's GOOGLE_CLIENT_ID) and
- * http://localhost:5173 in "Authorized JavaScript origins" of that client in Google Cloud Console.
+ * Cần VITE_GOOGLE_CLIENT_ID trong .env (cùng Web client id với GOOGLE_CLIENT_ID của backend) và
+ * http://localhost:5173 trong "Authorized JavaScript origins" của client đó trên Google Cloud Console.
  */
 export default function GoogleLoginButton({ onSuccess, onError, text = 'signin_with' }) {
   const containerRef = useRef(null);
   const [busy, setBusy] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
 
-  // the Google callback is registered once; keep the latest handlers in a ref so it never calls stale ones
+  // callback của Google chỉ đăng ký một lần; giữ các handler mới nhất trong ref để nó không bao giờ gọi handler cũ
   const handlers = useRef({ onSuccess, onError });
   useEffect(() => {
     handlers.current = { onSuccess, onError };
@@ -66,7 +66,7 @@ export default function GoogleLoginButton({ onSuccess, onError, text = 'signin_w
             }
           },
         });
-        containerRef.current.innerHTML = ''; // React StrictMode mounts twice in dev
+        containerRef.current.innerHTML = ''; // React StrictMode mount hai lần khi chạy dev
         window.google.accounts.id.renderButton(containerRef.current, {
           type: 'standard',
           theme: 'outline',

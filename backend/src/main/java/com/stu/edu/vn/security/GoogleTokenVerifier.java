@@ -14,14 +14,14 @@ import java.security.GeneralSecurityException;
 import java.util.Collections;
 
 /**
- * Verifies a Google ID token: RSA signature (Google's public keys, cached by the library),
- * issuer, expiry, and that the audience is OUR OAuth client id (so a token issued to another app is rejected).
+ * Xác minh Google ID token: chữ ký RSA (khóa công khai của Google, thư viện tự cache),
+ * issuer, hạn dùng, và audience phải là OAuth client id CỦA TA (token cấp cho ứng dụng khác sẽ bị từ chối).
  */
 @Component
 public class GoogleTokenVerifier {
 
     private final String clientId;
-    private volatile GoogleIdTokenVerifier verifier;   // built lazily so the app still starts without a client id
+    private volatile GoogleIdTokenVerifier verifier;   // khởi tạo trễ (lazy) để ứng dụng vẫn chạy được khi chưa có client id
 
     public GoogleTokenVerifier(@Value("${app.google.client-id:}") String clientId) {
         this.clientId = clientId == null ? "" : clientId.trim();
@@ -32,12 +32,12 @@ public class GoogleTokenVerifier {
         try {
             idToken = verifier().verify(idTokenString.trim());
         } catch (IllegalArgumentException e) {
-            throw new UnauthorizedException("Google id_token không hợp lệ");     // not even a well-formed JWT
+            throw new UnauthorizedException("Google id_token không hợp lệ");     // thậm chí không phải một JWT đúng định dạng
         } catch (GeneralSecurityException | IOException e) {
             throw new ServiceUnavailableException(
                     "Không thể xác thực với Google lúc này, vui lòng thử lại sau", e);
         }
-        if (idToken == null) {                                                   // bad signature / audience / expired
+        if (idToken == null) {                                                   // sai chữ ký / audience / đã hết hạn
             throw new UnauthorizedException("Google id_token không hợp lệ hoặc đã hết hạn");
         }
 

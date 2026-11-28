@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-/** Returns `value` after it has stopped changing for `delay` ms (used by search boxes). */
+/** Trả về `value` sau khi nó ngừng thay đổi trong `delay` ms (dùng cho ô tìm kiếm). */
 export default function useDebounce(value, delay = 400) {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {

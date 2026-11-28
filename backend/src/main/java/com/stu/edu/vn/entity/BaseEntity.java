@@ -11,7 +11,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
 
-/** Adds created_at / updated_at audit columns to every entity that extends it. */
+/** Thêm các cột kiểm toán created_at / updated_at cho mọi entity kế thừa nó. */
 @Getter
 @Setter
 @NoArgsConstructor

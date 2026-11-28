@@ -11,7 +11,7 @@ import java.util.Optional;
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
 
-    /** Loads the role together with the user (avoids lazy-loading outside a session). */
+    /** Nạp role cùng với user (tránh lazy-load ngoài session). */
     @EntityGraph(attributePaths = "role")
     Optional<User> findByEmail(String email);
 
@@ -21,7 +21,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @EntityGraph(attributePaths = "role")
     Optional<User> findById(Long id);
 
-    /** Used by the upcoming Google (OAuth2) login. */
+    /** Dùng cho tính năng đăng nhập Google (OAuth2) sắp tới. */
     @EntityGraph(attributePaths = "role")
     Optional<User> findByAuthProviderAndProviderId(AuthProvider authProvider, String providerId);
 }

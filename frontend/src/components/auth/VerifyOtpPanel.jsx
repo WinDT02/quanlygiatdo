@@ -10,14 +10,14 @@ const OTP_LENGTH = 6;
 const RESEND_SECONDS = 60;
 
 /**
- * "Enter the 6-digit code we e-mailed you" step of the registration.
- * Used by Register (right after signing up) and by Login (account exists but is not activated yet).
+ * Bước "Nhập mã 6 chữ số chúng tôi đã gửi qua email" của quá trình đăng ký.
+ * Dùng bởi Register (ngay sau khi đăng ký) và bởi Login (tài khoản đã tồn tại nhưng chưa kích hoạt).
  *
- *  - POST /auth/verify-register {email, otp}  -> AuthResponse, handed to `onVerified`
- *  - POST /auth/resend-register-otp {email}   -> new code; the server allows one per 60 s (else 429)
+ *  - POST /auth/verify-register {email, otp}  -> AuthResponse, chuyển cho `onVerified`
+ *  - POST /auth/resend-register-otp {email}   -> mã mới; server cho phép một lần mỗi 60 giây (nếu không sẽ trả 429)
  *
  * @param initialCooldown seconds before "Gửi lại mã" is enabled: 60 right after sending a code, 0 when the user
- *                        arrives without having just received one (e.g. from the login page).
+ *                        đến mà chưa vừa nhận mã (ví dụ từ trang đăng nhập).
  */
 export default function VerifyOtpPanel({ email, onVerified, onBack, initialCooldown = RESEND_SECONDS, notice }) {
   const toast = useToast();
@@ -43,7 +43,7 @@ export default function VerifyOtpPanel({ email, onVerified, onBack, initialCoold
     }
   };
 
-  // submit by itself as soon as the 6th digit is in (the button below stays for people who prefer it)
+  // tự gửi ngay khi nhập đủ chữ số thứ 6 (nút bên dưới vẫn còn cho ai thích bấm)
   useEffect(() => {
     if (otp.length === OTP_LENGTH && submittedFor.current !== otp && !verifying) {
       submittedFor.current = otp;

@@ -1,14 +1,14 @@
 import axiosClient from './axiosClient';
 
-/** Thin wrappers around the backend endpoints used by the customer pages. Each returns the JSON body. */
+/** Các hàm bọc mỏng quanh endpoint backend dùng cho trang khách hàng. Mỗi hàm trả về JSON body. */
 
-// ---- public catalogue ----
+// ---- danh mục công khai ----
 export const fetchServices = () => axiosClient.get('/services');
 export const fetchPromotions = () => axiosClient.get('/promotions');
 export const fetchServiceReviews = (serviceId, page = 0, size = 10) =>
   axiosClient.get(`/reviews/service/${serviceId}`, { params: { page, size } });
 
-// ---- needs login ----
+// ---- cần đăng nhập ----
 export const checkPromotion = (code, subtotal) => axiosClient.post('/promotions/check', { code, subtotal });
 
 export const createOrder = (payload) => axiosClient.post('/orders', payload);
@@ -18,10 +18,10 @@ export const cancelOrder = (id) => axiosClient.put(`/orders/${id}/cancel`);
 
 export const createReview = (orderId, rating, comment) => axiosClient.post('/reviews', { orderId, rating, comment });
 
-/** Returns { paymentUrl, txnRef, expiresAt }. */
+/** Trả về { paymentUrl, txnRef, expiresAt }. */
 export const createVnpayUrl = (orderId) => axiosClient.get('/payment/create-vnpay-url', { params: { orderId } });
 
-/** Creates a VNPay payment attempt for the order and sends the browser to VNPay. Throws if the URL cannot be created. */
+/** Tạo một lần thanh toán VNPay cho đơn và chuyển trình duyệt tới VNPay. Ném lỗi nếu không tạo được URL. */
 export async function redirectToVnpay(orderId) {
   const { paymentUrl } = await createVnpayUrl(orderId);
   window.location.href = paymentUrl;

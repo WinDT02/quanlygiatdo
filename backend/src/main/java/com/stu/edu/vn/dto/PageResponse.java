@@ -4,10 +4,10 @@ import org.springframework.data.domain.Page;
 
 import java.util.List;
 
-/** Stable JSON shape for paginated results (do not serialize Spring's PageImpl directly). */
+/** Cấu trúc JSON ổn định cho kết quả phân trang (không trả thẳng PageImpl của Spring). */
 public record PageResponse<T>(
         List<T> content,
-        int page,             // 0-based
+        int page,             // đánh số từ 0
         int size,
         long totalElements,
         int totalPages,

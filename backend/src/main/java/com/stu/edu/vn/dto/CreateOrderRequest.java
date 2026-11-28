@@ -13,9 +13,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * Body of POST /api/orders.
- * Deliberately has NO price / total / customerId fields: the server computes money from the database
- * and takes the customer from the JWT.
+ * Nội dung của POST /api/orders.
+ * Cố ý KHÔNG có trường giá / tổng tiền / customerId: server tự tính tiền từ database
+ * và lấy khách hàng từ JWT.
  */
 public record CreateOrderRequest(
 
@@ -26,7 +26,7 @@ public record CreateOrderRequest(
         @NotNull(message = "Vui lòng chọn hình thức giao nhận")
         DeliveryMethod deliveryMethod,        // PICKUP | DROP_OFF
 
-        /** Required for PICKUP. Ignored for DROP_OFF (the store address is used). */
+        /** Bắt buộc với PICKUP. Bị bỏ qua với DROP_OFF (dùng địa chỉ tiệm). */
         @Size(max = 500, message = "Địa chỉ tối đa 500 ký tự")
         String shippingAddress,
 
@@ -34,9 +34,9 @@ public record CreateOrderRequest(
         String note,
 
         @Future(message = "Thời gian lấy đồ phải ở tương lai")
-        LocalDateTime pickupTime,             // ISO-8601, e.g. 2026-11-05T09:30:00
+        LocalDateTime pickupTime,             // Định dạng ISO-8601, ví dụ 2026-11-05T09:30:00
 
-        /** Optional promotion code, validated on the server. */
+        /** Mã khuyến mãi (không bắt buộc), được server kiểm tra lại. */
         @Size(max = 50, message = "Mã khuyến mãi tối đa 50 ký tự")
         String promotionCode
 ) {

@@ -17,11 +17,11 @@ function Forbidden({ role }) {
 }
 
 /**
- * Guards a group of routes:
- *   <Route element={<PrivateRoute />}>                           any logged-in user
- *   <Route element={<PrivateRoute roles={['ADMIN']} />}>         ADMIN only
+ * Bảo vệ một nhóm route:
+ *   <Route element={<PrivateRoute />}>                           mọi người đã đăng nhập
+ *   <Route element={<PrivateRoute roles={['ADMIN']} />}>         chỉ ADMIN
  *   <Route element={<PrivateRoute roles={['ADMIN','EMPLOYEE']} />}>
- * Not logged in -> /login (remembering the page, so the login form can send the user back, e.g. /payment/result).
+ * Chưa đăng nhập -> /login (nhớ trang đang vào để form đăng nhập đưa người dùng quay lại, ví dụ /payment/result).
  */
 export default function PrivateRoute({ roles }) {
   const { isAuthenticated, loading, role } = useAuth();

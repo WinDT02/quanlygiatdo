@@ -5,8 +5,8 @@ import com.stu.edu.vn.entity.Employee;
 import java.time.LocalDateTime;
 
 /**
- * Staff member for the admin screens. {@code id} is the EMPLOYEE id (what PUT /api/orders/{id}/assign expects),
- * {@code userId} is the login account id (what PUT /api/admin/users/{id}/status expects).
+ * Nhân viên cho các màn hình quản trị. {@code id} là id EMPLOYEE (giá trị mà PUT /api/orders/{id}/assign cần),
+ * {@code userId} là id tài khoản đăng nhập (giá trị mà PUT /api/admin/users/{id}/status cần).
  */
 public record EmployeeResponse(
         Long id,
@@ -18,7 +18,7 @@ public record EmployeeResponse(
         String status,          // ACTIVE | BANNED
         LocalDateTime createdAt
 ) {
-    /** The employee's user must already be loaded (the repository queries use join fetch). */
+    /** User của nhân viên phải được nạp sẵn (các truy vấn repository đã dùng join fetch). */
     public static EmployeeResponse from(Employee employee) {
         return new EmployeeResponse(
                 employee.getId(),

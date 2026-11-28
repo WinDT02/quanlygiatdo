@@ -20,8 +20,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * Single place that decides whether a promotion code is usable and how much it takes off.
- * Used by the promotions API AND by OrderService, so "check" and "place order" can never disagree.
+ * Nơi duy nhất quyết định một mã khuyến mãi có dùng được không và giảm bao nhiêu.
+ * Dùng bởi API khuyến mãi VÀ OrderService, nên "kiểm tra" và "đặt đơn" không bao giờ mâu thuẫn nhau.
  */
 @Service
 @RequiredArgsConstructor
@@ -29,9 +29,9 @@ public class PromotionService {
 
     private final PromotionRepository promotionRepository;
 
-    // ------------------------------------------------------------ public side
+    // ------------------------------------------------------------ phía công khai
 
-    /** Public list: only promotions that are switched on and currently inside their date range. */
+    /** Danh sách công khai: chỉ các khuyến mãi đang bật và đang nằm trong khoảng ngày hiệu lực. */
     @Transactional(readOnly = true)
     public List<PromotionResponse> listUsable() {
         LocalDateTime now = LocalDateTime.now();
@@ -40,7 +40,7 @@ public class PromotionService {
                 .toList();
     }
 
-    /** Admin list: everything, including switched-off and expired promotions. */
+    /** Danh sách của admin: tất cả, kể cả khuyến mãi đã tắt và đã hết hạn. */
     @Transactional(readOnly = true)
     public List<PromotionResponse> listAll() {
         LocalDateTime now = LocalDateTime.now();
@@ -49,7 +49,7 @@ public class PromotionService {
                 .toList();
     }
 
-    /** Non-admins only "see" promotions they could actually use; anything else is a 404. */
+    /** Người không phải admin chỉ "thấy" những khuyến mãi họ thực sự dùng được; còn lại là 404. */
     @Transactional(readOnly = true)
     public PromotionResponse getById(Long id, boolean admin) {
         LocalDateTime now = LocalDateTime.now();
@@ -61,8 +61,8 @@ public class PromotionService {
     }
 
     /**
-     * Customer asks "is this code OK?" before ordering. Never throws for a bad code:
-     * the answer is {@code valid=false} plus the reason.
+     * Khách hỏi "mã này dùng được không?" trước khi đặt. Không bao giờ ném lỗi vì mã sai:
+     * kết quả là {@code valid=false} kèm lý do.
      */
     @Transactional(readOnly = true)
     public CheckPromotionResponse check(CheckPromotionRequest request) {
@@ -80,11 +80,11 @@ public class PromotionService {
                 promotion.getCode(), promotion.getTitle(), promotion.getDiscountPercent(), discountAmount);
     }
 
-    // ------------------------------------------------- shared with OrderService
+    // ------------------------------------------------- dùng chung với OrderService
 
     /**
-     * Returns the promotion for this code, or throws BadRequestException explaining why it cannot be used.
-     * Codes are case-insensitive (stored upper-case).
+     * Trả về khuyến mãi của mã này, hoặc ném BadRequestException giải thích vì sao không dùng được.
+     * Mã không phân biệt hoa thường (lưu dạng chữ hoa).
      */
     @Transactional(readOnly = true)
     public Promotion getUsableByCode(String rawCode) {
@@ -105,14 +105,14 @@ public class PromotionService {
         return promotion;
     }
 
-    /** Percentage of the subtotal, rounded to whole VND, never more than the subtotal. Shipping is not discounted. */
+    /** Phần trăm của tạm tính, làm tròn đến đồng, không bao giờ vượt quá tạm tính. Phí vận chuyển không được giảm. */
     public BigDecimal calculateDiscount(Promotion promotion, BigDecimal subtotal) {
         return subtotal.multiply(promotion.getDiscountPercent())
                 .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP)
                 .min(subtotal);
     }
 
-    // ------------------------------------------------------------- admin CRUD
+    // ------------------------------------------------------------- CRUD của admin
 
     @Transactional
     public PromotionResponse create(PromotionRequest request) {
@@ -145,7 +145,7 @@ public class PromotionService {
             throw new ConflictException("Mã khuyến mãi \"" + code + "\" đã tồn tại");
         }
 
-        // Orders keep their own discount amount, so editing a promotion never changes past orders.
+        // Đơn hàng giữ số tiền giảm riêng của nó, nên sửa khuyến mãi không bao giờ làm đổi các đơn cũ.
         promotion.setCode(code);
         promotion.setTitle(blankToNull(request.title()));
         promotion.setSubtitle(blankToNull(request.subtitle()));
@@ -162,13 +162,13 @@ public class PromotionService {
         return PromotionResponse.from(promotion, LocalDateTime.now());
     }
 
-    /** Soft delete: past orders reference the promotion, so the row stays and is only switched off. */
+    /** Xóa mềm: các đơn cũ tham chiếu tới khuyến mãi, nên dòng được giữ lại và chỉ bị tắt. */
     @Transactional
     public void deactivate(Long id) {
         findById(id).setActive(false);
     }
 
-    // ----------------------------------------------------------------- helpers
+    // ----------------------------------------------------------------- hàm phụ
 
     private Promotion findById(Long id) {
         return promotionRepository.findById(id)

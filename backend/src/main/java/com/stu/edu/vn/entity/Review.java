@@ -6,7 +6,7 @@ import lombok.experimental.SuperBuilder;
 
 import java.time.LocalDateTime;
 
-/** Customer review of a completed order (max one review per order). */
+/** Đánh giá của khách cho một đơn đã hoàn thành (tối đa một đánh giá cho mỗi đơn). */
 @Getter
 @Setter
 @NoArgsConstructor

@@ -14,7 +14,7 @@ public class CustomUserDetailsService implements UserDetailsService {
 
     private final UserRepository userRepository;
 
-    /** Used by the login form flow: the "username" is the email. */
+    /** Dùng cho luồng form đăng nhập: "username" chính là email. */
     @Override
     @Transactional(readOnly = true)
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
@@ -23,7 +23,7 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + email));
     }
 
-    /** Used by JwtAuthenticationFilter on every request. */
+    /** Được JwtAuthenticationFilter dùng ở mọi request. */
     @Transactional(readOnly = true)
     public UserPrincipal loadUserById(Long id) {
         return userRepository.findById(id)

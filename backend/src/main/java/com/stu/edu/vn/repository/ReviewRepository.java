@@ -14,7 +14,7 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 
     boolean existsByOrderId(Long orderId);
 
-    /** Visible (not hidden) reviews of orders that contain the given service. */
+    /** Đánh giá đang hiển thị (không bị ẩn) của các đơn có chứa dịch vụ đã cho. */
     @EntityGraph(attributePaths = {"customer", "customer.user"})
     @Query(value = """
             select r from Review r
@@ -28,7 +28,7 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
             """)
     Page<Review> findVisibleByServiceId(@Param("serviceId") Long serviceId, Pageable pageable);
 
-    /** Average star rating of the visible reviews of a service; null when there are none. */
+    /** Điểm sao trung bình của các đánh giá đang hiển thị của một dịch vụ; null khi chưa có đánh giá. */
     @Query("""
             select avg(r.rating) from Review r
             where r.hidden = false

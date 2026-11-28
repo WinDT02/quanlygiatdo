@@ -3,7 +3,7 @@ import { Bot, MessageCircle, Send, X } from 'lucide-react';
 import { askChatbot } from '../../api/chatbotApi';
 import { useAuth } from '../../context/AuthContext';
 
-/** Shown as chips above the input; clicking one sends the text as if the customer typed it. */
+/** Hiện dạng chip phía trên ô nhập; bấm một chip sẽ gửi chữ đó như thể khách tự gõ. */
 export const QUICK_REPLIES = ['Bảng giá dịch vụ', 'Tra cứu đơn hàng', 'Mã giảm giá', 'Thời gian giặt', 'Chính sách bồi thường'];
 
 const GREETING = {
@@ -24,7 +24,7 @@ export default function ChatWidget() {
   const nextId = useRef(1);
   const userId = user?.id ?? null;
 
-  // a new login / logout must not show the previous person's order answers
+  // đăng nhập / đăng xuất mới không được hiện câu trả lời về đơn của người trước
   useEffect(() => {
     setMessages([GREETING]);
     setInput('');
@@ -38,7 +38,7 @@ export default function ChatWidget() {
     if (open) inputRef.current?.focus();
   }, [open]);
 
-  // staff use the admin pages; the bot is for customers and visitors
+  // nhân viên dùng các trang admin; bot dành cho khách hàng và khách vãng lai
   if (role === 'ADMIN' || role === 'EMPLOYEE') return null;
 
   const send = async (raw) => {

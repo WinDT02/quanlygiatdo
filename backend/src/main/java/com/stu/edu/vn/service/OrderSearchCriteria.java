@@ -1,11 +1,11 @@
 package com.stu.edu.vn.service;
 
 /**
- * Turns the free-text search box into filters.
+ * Biến ô tìm kiếm tự do thành các bộ lọc.
  * <ul>
- *   <li>up to 7 digits  -> order id (so "15", "#DH015" and "DH-15" all find order 15)</li>
- *   <li>8 digits or more -> phone number (contains match); a +84 / 84 country code is turned into a leading 0</li>
- *   <li>text without any digit -> customer name (case-insensitive, contains match)</li>
+ *   <li>tối đa 7 chữ số  -> mã đơn (nên "15", "#DH015" và "DH-15" đều tìm ra đơn 15)</li>
+ *   <li>từ 8 chữ số trở lên -> số điện thoại (khớp chứa); mã quốc gia +84 / 84 được đổi thành số 0 ở đầu</li>
+ *   <li>văn bản không có chữ số -> tên khách (không phân biệt hoa thường, khớp chứa)</li>
  * </ul>
  */
 public record OrderSearchCriteria(Long orderId, String phone, String name, boolean matchesNothing) {
@@ -18,7 +18,7 @@ public record OrderSearchCriteria(Long orderId, String phone, String name, boole
         }
         String digits = keyword.replaceAll("[^0-9]", "");
         if (digits.isEmpty()) {
-            String name = keyword.replaceAll("[%_]", "").trim().toLowerCase();   // % and _ are LIKE wildcards
+            String name = keyword.replaceAll("[%_]", "").trim().toLowerCase();   // % và _ là ký tự đại diện của LIKE
             return name.isEmpty()
                     ? new OrderSearchCriteria(null, null, null, true)
                     : new OrderSearchCriteria(null, null, name, false);

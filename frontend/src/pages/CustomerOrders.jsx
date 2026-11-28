@@ -17,7 +17,7 @@ export default function CustomerOrders() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('ALL');
-  const [selectedId, setSelectedId] = useState(location.state?.openOrderId ?? null); // set right after booking
+  const [selectedId, setSelectedId] = useState(location.state?.openOrderId ?? null); // đặt ngay sau khi đặt đơn
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -46,7 +46,7 @@ export default function CustomerOrders() {
   const visible = filter === 'ALL' ? orders : orders.filter((o) => o.status === filter);
   const selected = orders.find((o) => o.id === selectedId) ?? null;
 
-  // after cancel the modal passes the updated order; after a review it passes nothing -> reload from the server
+  // sau khi hủy, modal truyền đơn đã cập nhật; sau khi đánh giá nó không truyền gì -> tải lại từ server
   const handleChanged = (updated) => {
     if (updated) setOrders((list) => list.map((o) => (o.id === updated.id ? updated : o)));
     else load();

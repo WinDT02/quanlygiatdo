@@ -14,8 +14,8 @@ import java.util.Optional;
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     /**
-     * Loads the attempt together with its order and locks both rows (SELECT ... FOR UPDATE), so the browser
-     * redirect and VNPay's IPN arriving at the same moment are processed one after the other, never twice.
+     * Nạp lần thanh toán cùng với đơn hàng của nó và khóa cả hai dòng (SELECT ... FOR UPDATE), để việc trình duyệt
+     * chuyển hướng về và IPN của VNPay đến cùng lúc được xử lý lần lượt, không bao giờ hai lần.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Payment p join fetch p.order o where p.txnRef = :txnRef")

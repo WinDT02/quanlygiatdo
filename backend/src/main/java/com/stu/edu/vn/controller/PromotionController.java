@@ -16,8 +16,8 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 /**
- * Access rules live in SecurityConfig:
- * GET = public, POST /check = any logged-in user, other POST/PUT/DELETE = ADMIN.
+ * Quy tắc truy cập nằm trong SecurityConfig:
+ * GET = công khai, POST /check = mọi người đã đăng nhập, các POST/PUT/DELETE khác = ADMIN.
  */
 @RestController
 @RequestMapping("/api/promotions")
@@ -27,8 +27,8 @@ public class PromotionController {
     private final PromotionService promotionService;
 
     /**
-     * Public: only promotions that are active and still valid.
-     * An authenticated ADMIN can add ?all=true to see every promotion (expired / switched off too).
+     * Công khai: chỉ các khuyến mãi đang bật và còn hiệu lực.
+     * ADMIN đã đăng nhập có thể thêm ?all=true để xem mọi khuyến mãi (cả đã hết hạn / đã tắt).
      */
     @GetMapping
     public List<PromotionResponse> list(@RequestParam(defaultValue = "false") boolean all,
@@ -41,7 +41,7 @@ public class PromotionController {
         return promotionService.getById(id, isAdmin(principal));
     }
 
-    /** Customer validates a code before ordering. Always 200; read the {@code valid} flag. */
+    /** Khách kiểm tra mã trước khi đặt. Luôn trả 200; đọc cờ {@code valid}. */
     @PostMapping("/check")
     public CheckPromotionResponse check(@Valid @RequestBody CheckPromotionRequest request) {
         return promotionService.check(request);
@@ -57,14 +57,14 @@ public class PromotionController {
         return promotionService.update(id, request);
     }
 
-    /** Soft delete -> is_active = false (past orders still reference the promotion). */
+    /** Xóa mềm -> is_active = false (các đơn cũ vẫn tham chiếu tới khuyến mãi). */
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         promotionService.deactivate(id);
         return ResponseEntity.noContent().build();
     }
 
-    /** principal is null for anonymous requests. */
+    /** principal là null với request ẩn danh. */
     private boolean isAdmin(UserPrincipal principal) {
         return principal != null && "ADMIN".equals(principal.getRole());
     }

@@ -30,7 +30,7 @@ public class EmployeeService {
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
 
-    /** @param status null = every employee, otherwise only accounts with that status. */
+    /** @param status null = mọi nhân viên, ngược lại chỉ các tài khoản có trạng thái đó. */
     @Transactional(readOnly = true)
     public List<EmployeeResponse> list(UserStatus status) {
         List<Employee> employees = (status == null)
@@ -39,7 +39,7 @@ public class EmployeeService {
         return employees.stream().map(EmployeeResponse::from).toList();
     }
 
-    /** Creates the login account (role EMPLOYEE) and its Employee profile (1-1 through user_id), atomically. */
+    /** Tạo tài khoản đăng nhập (vai trò EMPLOYEE) cùng hồ sơ Employee (1-1 qua user_id), trong một giao dịch. */
     @Transactional
     public EmployeeCreatedResponse create(CreateEmployeeRequest request) {
         String email = request.email().trim().toLowerCase();
@@ -60,7 +60,7 @@ public class EmployeeService {
                 .role(employeeRole)
                 .authProvider(AuthProvider.LOCAL)
                 .status(UserStatus.ACTIVE)
-                .verified(true)          // created by an admin, so there is nothing to verify by e-mail
+                .verified(true)          // do admin tạo nên không cần xác minh qua email
                 .build());
 
         Employee employee = employeeRepository.save(Employee.builder()

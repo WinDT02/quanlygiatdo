@@ -41,9 +41,9 @@ function ProgressTracker({ status, paymentStatus }) {
 }
 
 /**
- * Details of one order (data already loaded by the list) + the actions a customer may take:
- * cancel (PENDING only), pay by VNPay (UNPAID, not cancelled), review (COMPLETED and not reviewed yet).
- * `onChanged(order?)` tells the page to refresh: with the updated order after a cancel, without one after a review.
+ * Chi tiết một đơn (dữ liệu đã được danh sách tải sẵn) + các thao tác khách được làm:
+ * hủy (chỉ PENDING), trả bằng VNPay (UNPAID, chưa hủy), đánh giá (COMPLETED và chưa đánh giá).
+ * `onChanged(order?)` báo cho trang tải lại: kèm đơn đã cập nhật sau khi hủy, không kèm gì sau khi đánh giá.
  */
 export default function OrderDetailModal({ order, onClose, onChanged }) {
   const toast = useToast();
@@ -75,7 +75,7 @@ export default function OrderDetailModal({ order, onClose, onChanged }) {
     setError('');
     setBusy('pay');
     try {
-      await redirectToVnpay(order.id); // leaves the page
+      await redirectToVnpay(order.id); // rời khỏi trang
     } catch (e) {
       setError(getErrorMessage(e));
       setBusy(null);
@@ -148,6 +148,20 @@ export default function OrderDetailModal({ order, onClose, onChanged }) {
           <div className="flex justify-between border-t border-gray-200 pt-2 text-base font-bold"><dt>Tổng cộng</dt><dd className="text-blue-700">{formatVND(order.totalAmount)}</dd></div>
           {order.paidAt && <p className="text-right text-xs text-gray-400">Đã thanh toán lúc {formatDateTime(order.paidAt)}</p>}
         </dl>
+
+        {Number(order.surchargeAmount) > 0 && (
+          <div className={`rounded-lg px-3 py-2 text-sm ${order.surchargePaidAt ? 'bg-green-50 text-green-800' : 'bg-amber-50 text-amber-800'}`}>
+            <p className="flex justify-between font-medium">
+              <span>Phụ thu vượt cân ({order.overweightKg} kg)</span>
+              <span>{formatVND(order.surchargeAmount)}</span>
+            </p>
+            <p className="mt-0.5 text-xs">
+              {order.surchargePaidAt
+                ? `Đã thu lúc ${formatDateTime(order.surchargePaidAt)}.`
+                : 'Đồ của bạn nặng hơn số ký của gói. Khoản này không nằm trong số tiền đã thanh toán, vui lòng trả tiền mặt khi nhận đồ.'}
+            </p>
+          </div>
+        )}
 
         {reviewing && canReview && (
           <ReviewForm orderId={order.id} onCancel={() => setReviewing(false)} onSubmitted={() => { setReviewing(false); onChanged(); }} />

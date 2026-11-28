@@ -3,7 +3,7 @@ package com.stu.edu.vn.dto;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-/** Body of PUT /api/profile/password. */
+/** Nội dung của PUT /api/profile/password. */
 public record ChangePasswordRequest(
         @NotBlank(message = "Vui lòng nhập mật khẩu hiện tại")
         String currentPassword,

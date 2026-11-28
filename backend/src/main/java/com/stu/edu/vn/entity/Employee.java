@@ -17,7 +17,7 @@ public class Employee extends BaseEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    /** Owning side of the 1-1 relationship with {@link User}. */
+    /** Phía sở hữu của quan hệ 1-1 với {@link User}. */
     @OneToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false, unique = true)
     private User user;

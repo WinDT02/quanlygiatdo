@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Banknote, CheckCircle2, Loader2, MapPin, MessageSquareText, Phone, Truck, User, UserCheck } from 'lucide-react';
-import { assignOrderEmployee, fetchEmployees, markOrderPaid, updateOrderStatus } from '../../api/adminApi';
+import { Banknote, CheckCircle2, Loader2, MapPin, MessageSquareText, Phone, Scale, Truck, User, UserCheck } from 'lucide-react';
+import { assignOrderEmployee, fetchEmployees, markOrderPaid, markSurchargePaid, setOrderOverweight, updateOrderStatus } from '../../api/adminApi';
 import { getErrorMessage } from '../../api/axiosClient';
 import { useAuth } from '../../context/AuthContext';
-import { DELIVERY_LABELS, ORDER_STATUS } from '../../config/orders';
+import { DELIVERY_LABELS, ORDER_STATUS, OVERWEIGHT_FEE_PER_KG } from '../../config/orders';
 import { formatDateTime, formatVND } from '../../utils/format';
 import Modal from '../common/Modal';
 import { Alert, useToast } from '../common/Toast';
 import { OrderStatusBadge, PaymentStatusBadge } from '../orders/Badges';
 
-/** Same state machine as the backend's OrderStatus.canTransitionTo. */
+/** Cùng máy trạng thái với OrderStatus.canTransitionTo của backend. */
 export const NEXT_STATUSES = {
   PENDING: ['PROCESSING', 'CANCELLED'],
   PROCESSING: ['WASHING', 'COMPLETED', 'CANCELLED'],
@@ -19,9 +19,9 @@ export const NEXT_STATUSES = {
 };
 
 /**
- * Order details for staff, with the actions: change status (ADMIN + EMPLOYEE) and assign an employee (ADMIN only).
- * An EMPLOYEE has no assign control: the backend records the employee who first changes the status as the one in charge.
- * `onUpdated(order)` receives the order returned by the server so the list can refresh its row.
+ * Chi tiết đơn cho nhân viên, kèm các thao tác: đổi trạng thái (ADMIN + EMPLOYEE) và gán nhân viên (chỉ ADMIN).
+ * EMPLOYEE không có ô gán nhân viên: backend ghi nhận nhân viên đầu tiên đổi trạng thái là người phụ trách.
+ * `onUpdated(order)` nhận đơn do server trả về để danh sách cập nhật lại dòng của nó.
  */
 export default function AdminOrderModal({ order, onClose, onUpdated }) {
   const { role } = useAuth();
@@ -38,6 +38,16 @@ export default function AdminOrderModal({ order, onClose, onUpdated }) {
   const [cashCollected, setCashCollected] = useState(false);
   const canCollect = order.paymentStatus === 'UNPAID' && order.status !== 'CANCELLED';
 
+  // Phụ thu vượt cân: nhập số ký vượt gói sau khi cân đồ (chỉ sửa được khi đơn chưa xong/hủy và chưa thu phụ thu)
+  const surcharge = Number(order.surchargeAmount ?? 0);
+  const surchargeDue = surcharge > 0 && !order.surchargePaidAt && order.status !== 'CANCELLED';
+  const canEditOverweight = ['PENDING', 'PROCESSING', 'WASHING'].includes(order.status) && !order.surchargePaidAt;
+  const [overweight, setOverweight] = useState(String(order.overweightKg ?? 0));
+  const overweightValue = overweight === '' ? NaN : Number(overweight);
+  const overweightValid = Number.isInteger(overweightValue) && overweightValue >= 0 && overweightValue <= 100;
+  // tiền mặt cần thu khi trả đồ: tiền đơn (nếu chưa thanh toán) + phụ thu (nếu chưa thu)
+  const cashDue = (canCollect ? Number(order.totalAmount) : 0) + (surchargeDue ? surcharge : 0);
+
   useEffect(() => {
     if (!canAssign) return undefined;
     let cancelled = false;
@@ -49,7 +59,12 @@ export default function AdminOrderModal({ order, onClose, onUpdated }) {
     };
   }, [canAssign]);
 
-  // keep the select valid when the order changes (e.g. after a status update)
+  // đồng bộ ô nhập khi đơn được cập nhật từ server
+  useEffect(() => {
+    setOverweight(String(order.overweightKg ?? 0));
+  }, [order.overweightKg]);
+
+  // giữ cho ô chọn luôn hợp lệ khi đơn thay đổi (ví dụ sau khi đổi trạng thái)
   useEffect(() => {
     setNextStatus((NEXT_STATUSES[order.status] ?? [])[0] ?? '');
   }, [order.status]);
@@ -129,6 +144,16 @@ export default function AdminOrderModal({ order, onClose, onUpdated }) {
             <dt className="text-gray-500">Thanh toán</dt>
             <dd className="text-right"><PaymentStatusBadge status={order.paymentStatus} orderStatus={order.status} />{order.paidAt && <span className="block text-xs text-gray-400">{formatDateTime(order.paidAt)}</span>}</dd>
           </div>
+          {surcharge > 0 && (
+            <div className="flex items-center justify-between pt-1">
+              <dt className="text-gray-500">Phụ thu vượt cân ({order.overweightKg} kg)</dt>
+              <dd className="text-right font-medium">{formatVND(surcharge)}
+                <span className={`block text-xs font-normal ${order.surchargePaidAt ? 'text-green-600' : 'text-amber-600'}`}>
+                  {order.surchargePaidAt ? `Đã thu ${formatDateTime(order.surchargePaidAt)}` : 'Chưa thu (tiền mặt)'}
+                </span>
+              </dd>
+            </div>
+          )}
           {canCollect && (
             <div className="flex justify-end pt-1">
               <button type="button" disabled={busy !== null} onClick={() => run('pay', () => markOrderPaid(order.id), `Đơn #${order.id}: đã thu ${formatVND(order.totalAmount)}`)} className="flex items-center gap-1.5 rounded-lg border border-green-300 px-3 py-1.5 text-xs font-medium text-green-700 hover:bg-green-50 disabled:opacity-60">
@@ -136,7 +161,43 @@ export default function AdminOrderModal({ order, onClose, onUpdated }) {
               </button>
             </div>
           )}
+          {surchargeDue && (
+            <div className="flex justify-end pt-1">
+              <button type="button" disabled={busy !== null} onClick={() => run('surcharge-pay', () => markSurchargePaid(order.id), `Đơn #${order.id}: đã thu phụ thu ${formatVND(surcharge)}`)} className="flex items-center gap-1.5 rounded-lg border border-green-300 px-3 py-1.5 text-xs font-medium text-green-700 hover:bg-green-50 disabled:opacity-60">
+                {busy === 'surcharge-pay' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Banknote className="h-3.5 w-3.5" />} Xác nhận đã thu phụ thu
+              </button>
+            </div>
+          )}
         </dl>
+
+        {canEditOverweight && (
+          <div className="flex flex-wrap items-end gap-2 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+            <label className="text-sm font-medium text-gray-700">
+              Số ký vượt gói (sau khi cân)
+              <input
+                type="number"
+                min={0}
+                max={100}
+                step={1}
+                value={overweight}
+                onChange={(e) => setOverweight(e.target.value)}
+                className="mt-1 block w-32 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+              />
+            </label>
+            <button
+              type="button"
+              disabled={!overweightValid || busy !== null || overweightValue === Number(order.overweightKg ?? 0)}
+              onClick={() => run('overweight', () => setOrderOverweight(order.id, overweightValue), overweightValue > 0 ? `Đơn #${order.id}: phụ thu vượt ${overweightValue} kg` : `Đơn #${order.id}: không phụ thu`)}
+              className="flex items-center gap-2 rounded-lg border border-amber-500 px-4 py-2 text-sm font-semibold text-amber-700 hover:bg-amber-100 disabled:opacity-50"
+            >
+              {busy === 'overweight' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Scale className="h-4 w-4" />} Lưu vượt cân
+            </button>
+            <p className="basis-full text-xs text-gray-500">
+              Làm tròn lên số nguyên, nhập 0 nếu không vượt. Phụ thu {formatVND(OVERWEIGHT_FEE_PER_KG)}/kg, khách trả tiền mặt khi nhận lại đồ (không qua VNPay).
+              {overweightValid && overweightValue > 0 && <> Dự kiến: <strong>{formatVND(OVERWEIGHT_FEE_PER_KG * overweightValue)}</strong>.</>}
+            </p>
+          </div>
+        )}
 
         {allowed.length > 0 && (
           <div className="space-y-3 rounded-xl bg-gray-50 p-4">
@@ -150,16 +211,16 @@ export default function AdminOrderModal({ order, onClose, onUpdated }) {
               <button
                 type="button"
                 disabled={busy !== null}
-                onClick={() => run('status', () => updateOrderStatus(order.id, nextStatus, nextStatus === 'COMPLETED' && canCollect && cashCollected ? true : undefined), `Đơn #${order.id}: ${ORDER_STATUS[nextStatus].label}`)}
+                onClick={() => run('status', () => updateOrderStatus(order.id, nextStatus, nextStatus === 'COMPLETED' && cashDue > 0 && cashCollected ? true : undefined), `Đơn #${order.id}: ${ORDER_STATUS[nextStatus].label}`)}
                 className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
               >
                 {busy === 'status' ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Cập nhật
               </button>
             </div>
-            {nextStatus === 'COMPLETED' && canCollect && (
+            {nextStatus === 'COMPLETED' && cashDue > 0 && (
               <label className="flex items-center gap-2 text-sm text-gray-700">
                 <input type="checkbox" checked={cashCollected} onChange={(e) => setCashCollected(e.target.checked)} className="h-4 w-4 rounded border-gray-300" />
-                Khách đã trả tiền mặt ({formatVND(order.totalAmount)})
+                Khách đã trả tiền mặt ({formatVND(cashDue)}{surchargeDue ? ', gồm phụ thu vượt cân' : ''})
               </label>
             )}
 

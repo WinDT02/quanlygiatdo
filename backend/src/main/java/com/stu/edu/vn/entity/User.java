@@ -9,9 +9,9 @@ import lombok.experimental.SuperBuilder;
 import java.time.LocalDateTime;
 
 /**
- * Login account shared by admins, employees and customers.
- * The customer / employee profile lives in {@link Customer} / {@link Employee},
- * which own the 1-1 foreign key (user_id).
+ * Tài khoản đăng nhập dùng chung cho admin, nhân viên và khách hàng.
+ * Hồ sơ khách hàng / nhân viên nằm ở {@link Customer} / {@link Employee},
+ * nơi sở hữu khóa ngoại 1-1 (user_id).
  */
 @Getter
 @Setter
@@ -32,7 +32,7 @@ public class User extends BaseEntity {
     @Column(name = "email", nullable = false, unique = true, length = 191)
     private String email;
 
-    /** BCrypt hash. NULL for accounts created through Google sign-in. */
+    /** Mã băm BCrypt. NULL với tài khoản tạo qua đăng nhập Google. */
     @Column(name = "password_hash")
     private String passwordHash;
 
@@ -41,7 +41,7 @@ public class User extends BaseEntity {
     @Builder.Default
     private AuthProvider authProvider = AuthProvider.LOCAL;
 
-    /** Subject ("sub") returned by the external provider, e.g. the Google account id. */
+    /** Subject ("sub") do nhà cung cấp bên ngoài trả về, ví dụ id tài khoản Google. */
     @Column(name = "provider_id", length = 191)
     private String providerId;
 
@@ -58,31 +58,31 @@ public class User extends BaseEntity {
     @Builder.Default
     private boolean verified = false;
 
-    /** SHA-256 hex of the e-mail verification code (never the 6 digits themselves). */
+    /** SHA-256 dạng hex của mã xác minh email (không bao giờ lưu chính 6 chữ số). */
     @Column(name = "otp_register", length = 64)
     private String otpRegister;
 
     @Column(name = "otp_register_expires")
     private LocalDateTime otpRegisterExpires;
 
-    /** Wrong guesses for the current verification code; the code is destroyed after too many. */
+    /** Số lần đoán sai mã xác minh hiện tại; mã bị hủy sau quá nhiều lần. */
     @Column(name = "otp_register_attempts", nullable = false)
     @Builder.Default
     private int otpRegisterAttempts = 0;
 
-    /** SHA-256 hex of the password-reset code (never the 6 digits themselves). */
+    /** SHA-256 dạng hex của mã đặt lại mật khẩu (không bao giờ lưu chính 6 chữ số). */
     @Column(name = "otp_reset", length = 64)
     private String otpReset;
 
     @Column(name = "otp_reset_expires")
     private LocalDateTime otpResetExpires;
 
-    /** Wrong guesses for the current reset code; the code is destroyed after too many. */
+    /** Số lần đoán sai mã đặt lại hiện tại; mã bị hủy sau quá nhiều lần. */
     @Column(name = "otp_reset_attempts", nullable = false)
     @Builder.Default
     private int otpResetAttempts = 0;
 
-    /** Hash of the current refresh token (never store the raw token). */
+    /** Mã băm của refresh token hiện tại (không bao giờ lưu token gốc). */
     @Column(name = "refresh_token_hash")
     private String refreshTokenHash;
 }

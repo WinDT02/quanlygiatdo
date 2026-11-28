@@ -17,10 +17,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 
 /**
- * Reads "Authorization: Bearer <token>", validates it and puts the Authentication into the SecurityContext.
- * The user is re-loaded from the database so a banned / deleted account loses access immediately,
- * not only when the token expires. An invalid token simply leaves the request unauthenticated;
- * the AuthenticationEntryPoint then answers 401 for protected routes.
+ * Đọc "Authorization: Bearer <token>", kiểm tra rồi đưa Authentication vào SecurityContext.
+ * User được nạp lại từ database để tài khoản bị khóa / đã xóa mất quyền truy cập ngay lập tức,
+ * chứ không phải đợi token hết hạn. Token không hợp lệ thì request đơn giản là chưa xác thực;
+ * sau đó AuthenticationEntryPoint trả 401 cho các route cần bảo vệ.
  */
 @Component
 @RequiredArgsConstructor
@@ -50,7 +50,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     SecurityContextHolder.getContext().setAuthentication(authentication);
                 }
             } catch (UsernameNotFoundException ignored) {
-                // user no longer exists -> stay unauthenticated
+                // user không còn tồn tại -> giữ trạng thái chưa xác thực
             }
         }
 

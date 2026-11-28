@@ -9,12 +9,12 @@ export function formatDateTime(value) {
 
 const pad = (n) => String(n).padStart(2, '0');
 
-/** Date -> value for <input type="datetime-local"> and its `min` attribute (local time, minutes precision). */
+/** Ngày -> giá trị cho <input type="datetime-local"> và thuộc tính `min` của nó (giờ địa phương, độ chính xác đến phút). */
 export function toDateTimeLocalValue(date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-/** "2026-11-05T09:30" (datetime-local) -> "2026-11-05T09:30:00", the LocalDateTime format the backend reads. */
+/** "2026-11-05T09:30" (datetime-local) -> "2026-11-05T09:30:00", định dạng LocalDateTime mà backend đọc. */
 export function toBackendDateTime(localValue) {
   return localValue ? `${localValue}:00` : null;
 }

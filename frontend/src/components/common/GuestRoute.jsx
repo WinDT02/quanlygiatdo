@@ -4,10 +4,10 @@ import { useAuth } from '../../context/AuthContext';
 import { HOME_BY_ROLE } from '../../config/navigation';
 
 /**
- * For pages only logged-out visitors should see (login, register, forgot password).
- * Once the user is authenticated - already, or just now after login / OTP verification / Google sign-in - it sends
- * him to the page he originally wanted (state.from, set by PrivateRoute), else to the home page of his role.
- * That is why the auth pages only call loginSuccess() and never navigate by themselves.
+ * Dành cho các trang chỉ khách chưa đăng nhập nên thấy (đăng nhập, đăng ký, quên mật khẩu).
+ * Khi người dùng đã xác thực - sẵn từ trước, hoặc vừa xong sau khi đăng nhập / xác minh OTP / đăng nhập Google - nó đưa
+ * họ tới trang họ muốn vào ban đầu (state.from, do PrivateRoute đặt), nếu không thì về trang chủ theo vai trò.
+ * Vì vậy các trang xác thực chỉ gọi loginSuccess() và không tự điều hướng.
  */
 export default function GuestRoute() {
   const { isAuthenticated, loading, role } = useAuth();

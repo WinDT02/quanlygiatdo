@@ -1,6 +1,6 @@
 import { BadgePercent, ClipboardList, LayoutDashboard, Shirt, Users, WashingMachine, Home, CalendarPlus } from 'lucide-react';
 
-/** Role -> menu items. Add a page to the menu here, the Navbar renders it. `end` = exact match for NavLink. */
+/** Vai trò -> các mục menu. Thêm trang vào menu ở đây, Navbar sẽ render. `end` = khớp chính xác cho NavLink. */
 export const NAV_LINKS = {
   GUEST: [
     { to: '/', label: 'Trang chủ', icon: Home, end: true },
@@ -21,7 +21,7 @@ export const NAV_LINKS = {
   ],
 };
 
-/** Where each role lands after logging in. */
+/** Trang mỗi vai trò được đưa tới sau khi đăng nhập. */
 export const HOME_BY_ROLE = {
   CUSTOMER: '/',
   EMPLOYEE: '/admin/orders',

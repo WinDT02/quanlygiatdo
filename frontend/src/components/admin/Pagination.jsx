@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
-/** Works with the backend PageResponse (0-based `page`). */
+/** Dùng với PageResponse của backend (`page` đánh số từ 0). */
 export default function Pagination({ page, totalPages, totalElements, onChange }) {
   if (totalPages <= 1) {
     return <p className="text-sm text-gray-500">{totalElements} kết quả</p>;

@@ -5,7 +5,7 @@ import { Alert, useToast } from '../common/Toast';
 import SubmitButton from '../auth/SubmitButton';
 import StarRating from './StarRating';
 
-/** POST /reviews. The backend accepts one review per COMPLETED order of the logged-in customer. */
+/** POST /reviews. Backend chấp nhận một đánh giá cho mỗi đơn COMPLETED của khách đang đăng nhập. */
 export default function ReviewForm({ orderId, onSubmitted, onCancel }) {
   const toast = useToast();
   const [rating, setRating] = useState(0);

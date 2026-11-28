@@ -13,11 +13,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A laundry order. Replaces the legacy DatLich (booking) + DonHang (order) pair.
+ * Một đơn giặt. Thay thế cặp DatLich (đặt lịch) + DonHang (đơn hàng) của hệ thống cũ.
  * <pre>
  * subtotalAmount = sum(item.quantity * item.unitPrice)
  * totalAmount    = subtotalAmount - discountAmount + shippingFee
  * </pre>
+ * Phụ thu vượt cân (surchargeAmount) được lưu riêng, không cộng vào totalAmount.
  */
 @Getter
 @Setter
@@ -36,7 +37,7 @@ public class Order extends BaseEntity {
     @JoinColumn(name = "customer_id", nullable = false)
     private Customer customer;
 
-    /** Employee handling the order (optional, assigned later). */
+    /** Nhân viên phụ trách đơn (không bắt buộc, được gán sau). */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "employee_id")
     private Employee employee;
@@ -45,7 +46,7 @@ public class Order extends BaseEntity {
     @JoinColumn(name = "promotion_id")
     private Promotion promotion;
 
-    /** Pick-up address (the store address when the customer drops the clothes off). */
+    /** Địa chỉ lấy đồ (là địa chỉ tiệm khi khách tự mang đồ đến). */
     @Column(name = "address", nullable = false, length = 500)
     private String address;
 
@@ -93,16 +94,33 @@ public class Order extends BaseEntity {
     @Builder.Default
     private OrderPaymentStatus paymentStatus = OrderPaymentStatus.UNPAID;
 
-    /** When the payment was confirmed by the gateway. */
+    /** Thời điểm cổng thanh toán xác nhận đã thanh toán. */
     @Column(name = "paid_at")
     private LocalDateTime paidAt;
 
-    /** Set to true once the customer has submitted a review for this order. */
+    /** Số ký vượt quá gói đã đặt, do nhân viên nhập sau khi cân đồ (0 = không vượt). */
+    @Column(name = "overweight_kg", nullable = false)
+    @Builder.Default
+    private Integer overweightKg = 0;
+
+    /**
+     * Tiền phụ thu vượt cân = overweightKg x phí mỗi ký. Nằm RIÊNG với totalAmount (không đi qua VNPay),
+     * khách trả tiền mặt khi nhận lại đồ.
+     */
+    @Column(name = "surcharge_amount", nullable = false, precision = 12, scale = 2)
+    @Builder.Default
+    private BigDecimal surchargeAmount = BigDecimal.ZERO;
+
+    /** Thời điểm nhân viên thu xong tiền phụ thu (null = chưa thu). */
+    @Column(name = "surcharge_paid_at")
+    private LocalDateTime surchargePaidAt;
+
+    /** Đặt true khi khách đã gửi đánh giá cho đơn này. */
     @Column(name = "is_reviewed", nullable = false)
     @Builder.Default
     private boolean reviewed = false;
 
-    /** Soft-delete flag. */
+    /** Cờ xóa mềm. */
     @Column(name = "is_deleted", nullable = false)
     @Builder.Default
     private boolean deleted = false;
@@ -111,7 +129,7 @@ public class Order extends BaseEntity {
     @Builder.Default
     private List<OrderItem> items = new ArrayList<>();
 
-    /** Keeps both sides of the relationship in sync. */
+    /** Giữ cho hai phía của quan hệ luôn đồng bộ. */
     public void addItem(OrderItem item) {
         items.add(item);
         item.setOrder(this);

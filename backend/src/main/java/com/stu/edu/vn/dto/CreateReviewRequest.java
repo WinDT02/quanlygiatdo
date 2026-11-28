@@ -6,7 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-/** Body of POST /api/reviews. The customer is taken from the JWT, never from the request. */
+/** Nội dung của POST /api/reviews. Khách hàng được lấy từ JWT, không bao giờ lấy từ request. */
 public record CreateReviewRequest(
         @NotNull(message = "Thiếu mã đơn hàng")
         Long orderId,

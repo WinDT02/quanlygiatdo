@@ -5,9 +5,9 @@ export const USER_KEY = 'user';
 export const EXPIRES_KEY = 'tokenExpiresAt';
 
 /**
- * Fired on `window` when the server rejects our token (expired / user locked / deleted).
- * AuthProvider listens: it clears its state and sends the user to /login.
- * event.detail = { silent: boolean } - silent means "do not redirect or show a message" (used by the startup check).
+ * Phát trên `window` khi server từ chối token của ta (hết hạn / user bị khóa / bị xóa).
+ * AuthProvider lắng nghe: dọn state và đưa người dùng về /login.
+ * event.detail = { silent: boolean } - silent nghĩa là "đừng chuyển trang hay hiện thông báo" (dùng cho lần kiểm tra lúc khởi động).
  */
 export const SESSION_EXPIRED_EVENT = 'auth:session-expired';
 
@@ -17,7 +17,7 @@ const axiosClient = axios.create({
   timeout: 15000,
 });
 
-// ---- request: attach "Authorization: Bearer <token>" -------------------------------------------
+// ---- request: gắn "Authorization: Bearer <token>" -------------------------------------------
 axiosClient.interceptors.request.use((config) => {
   const token = localStorage.getItem(TOKEN_KEY);
   if (token) {
@@ -27,7 +27,7 @@ axiosClient.interceptors.request.use((config) => {
 });
 
 // ---- response -----------------------------------------------------------------------------------
-// These endpoints answer 401 for "wrong e-mail / password / code": that is a form error, not an expired session.
+// Các endpoint này trả 401 cho "sai email / mật khẩu / mã": đó là lỗi của form, không phải phiên hết hạn.
 const AUTH_FORM_ENDPOINTS = [
   '/auth/login',
   '/auth/register',
@@ -45,7 +45,7 @@ export function clearStoredSession() {
 }
 
 axiosClient.interceptors.response.use(
-  // Success: hand back the JSON body directly, so callers write `const orders = await axiosClient.get('/orders')`
+  // Thành công: trả thẳng JSON body, để nơi gọi viết `const orders = await axiosClient.get('/orders')`
   (response) => response.data,
   (error) => {
     const config = error.config || {};
@@ -53,8 +53,8 @@ axiosClient.interceptors.response.use(
     const hadToken = Boolean(config.headers?.Authorization);
     const isAuthForm = AUTH_FORM_ENDPOINTS.some((path) => url.startsWith(path));
 
-    // The backend has no refresh token, so a 401 on a request that carried a token means the session is over:
-    // wipe the stored token and let AuthProvider redirect to the login page.
+    // Backend không có refresh token, nên 401 ở request có mang token nghĩa là phiên đã hết:
+    // xóa token đã lưu và để AuthProvider chuyển về trang đăng nhập.
     if (error.response?.status === 401 && hadToken && !isAuthForm) {
       clearStoredSession();
       window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT, { detail: { silent: Boolean(config.silent401) } }));
@@ -63,7 +63,7 @@ axiosClient.interceptors.response.use(
   },
 );
 
-/** Human-readable message from an Axios error (backend ApiError.message, or a network problem). */
+/** Thông báo dễ đọc từ lỗi Axios (ApiError.message của backend, hoặc lỗi mạng). */
 export function getErrorMessage(error, fallback = 'Đã có lỗi xảy ra, vui lòng thử lại') {
   if (error?.response) {
     const data = error.response.data;

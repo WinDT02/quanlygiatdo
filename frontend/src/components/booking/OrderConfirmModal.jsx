@@ -10,7 +10,7 @@ const METHODS = [
   { value: 'VNPAY', icon: CreditCard, title: 'Thanh toán online (VNPay)', desc: 'Chuyển sang cổng VNPay để thanh toán ngay bằng thẻ / QR / Internet Banking.' },
 ];
 
-/** Last step of booking: shows the summary, lets the customer pick COD or VNPay, then calls onConfirm(method). */
+/** Bước cuối của đặt đơn: hiện tóm tắt, cho khách chọn COD hoặc VNPay, rồi gọi onConfirm(method). */
 export default function OrderConfirmModal({ summary, submitting, error, onConfirm, onClose }) {
   const [method, setMethod] = useState('COD');
 

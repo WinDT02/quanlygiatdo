@@ -5,6 +5,7 @@ import com.stu.edu.vn.dto.CreateOrderRequest;
 import com.stu.edu.vn.dto.OrderResponse;
 import com.stu.edu.vn.dto.PageResponse;
 import com.stu.edu.vn.dto.UpdateOrderStatusRequest;
+import com.stu.edu.vn.dto.UpdateOverweightRequest;
 import com.stu.edu.vn.entity.enums.OrderStatus;
 import com.stu.edu.vn.security.UserPrincipal;
 import com.stu.edu.vn.service.OrderService;
@@ -31,9 +32,9 @@ public class OrderController {
     }
 
     /**
-     * ADMIN / EMPLOYEE: all orders, newest first.
+     * ADMIN / EMPLOYEE: mọi đơn, mới nhất trước.
      * GET /api/orders?page=0&size=20&status=PENDING&keyword=0912345678
-     * keyword: up to 7 digits = order id, 8+ digits = phone number.
+     * keyword: tối đa 7 chữ số = mã đơn, từ 8 chữ số = số điện thoại.
      */
     @GetMapping
     public PageResponse<OrderResponse> list(@RequestParam(required = false) OrderStatus status,
@@ -53,7 +54,7 @@ public class OrderController {
         return orderService.getById(principal, id);
     }
 
-    /** ADMIN / EMPLOYEE only (enforced in SecurityConfig). */
+    /** Chỉ ADMIN / EMPLOYEE (được ép trong SecurityConfig). */
     @PutMapping("/{id}/status")
     public OrderResponse updateStatus(@AuthenticationPrincipal UserPrincipal principal,
                                       @PathVariable Long id,
@@ -61,13 +62,27 @@ public class OrderController {
         return orderService.updateStatus(principal, id, request);
     }
 
-    /** ADMIN / EMPLOYEE confirms the cash for a COD order has been collected (UNPAID -> PAID). */
+    /** ADMIN / EMPLOYEE xác nhận đã thu tiền mặt của đơn COD (UNPAID -> PAID). */
     @PutMapping("/{id}/mark-paid")
     public OrderResponse markPaid(@AuthenticationPrincipal UserPrincipal principal, @PathVariable Long id) {
         return orderService.markCashPaid(principal, id);
     }
 
-    /** ADMIN assigns anyone; EMPLOYEE can only assign himself. */
+    /** ADMIN / EMPLOYEE nhập số ký vượt gói sau khi cân đồ; hệ thống tự tính tiền phụ thu. */
+    @PutMapping("/{id}/overweight")
+    public OrderResponse setOverweight(@AuthenticationPrincipal UserPrincipal principal,
+                                       @PathVariable Long id,
+                                       @Valid @RequestBody UpdateOverweightRequest request) {
+        return orderService.setOverweight(principal, id, request);
+    }
+
+    /** ADMIN / EMPLOYEE xác nhận đã thu tiền phụ thu vượt cân (tiền mặt khi trả đồ). */
+    @PutMapping("/{id}/surcharge-paid")
+    public OrderResponse markSurchargePaid(@AuthenticationPrincipal UserPrincipal principal, @PathVariable Long id) {
+        return orderService.markSurchargePaid(principal, id);
+    }
+
+    /** ADMIN gán được cho bất kỳ ai; EMPLOYEE chỉ gán cho chính mình. */
     @PutMapping("/{id}/assign")
     public OrderResponse assign(@AuthenticationPrincipal UserPrincipal principal,
                                 @PathVariable Long id,

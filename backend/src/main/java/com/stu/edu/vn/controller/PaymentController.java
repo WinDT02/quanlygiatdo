@@ -20,8 +20,8 @@ import java.net.URI;
 import java.util.Map;
 
 /**
- * Access rules live in SecurityConfig: create-vnpay-url needs a login, the two VNPay endpoints are public
- * (VNPay / the browser coming back from VNPay carry no JWT - they are protected by the vnp_SecureHash).
+ * Quy tắc truy cập nằm trong SecurityConfig: create-vnpay-url cần đăng nhập, hai endpoint VNPay là công khai
+ * (VNPay / trình duyệt quay về từ VNPay không mang JWT - chúng được bảo vệ bằng vnp_SecureHash).
  */
 @RestController
 @RequestMapping("/api/payment")
@@ -31,7 +31,7 @@ public class PaymentController {
     private final PaymentService paymentService;
     private final VNPayConfig vnPayConfig;
 
-    /** The customer pays for his own order: returns the URL the React app must redirect the browser to. */
+    /** Khách thanh toán đơn của chính mình: trả URL mà ứng dụng React phải chuyển trình duyệt tới. */
     @GetMapping("/create-vnpay-url")
     public CreatePaymentUrlResponse createVnpayUrl(@AuthenticationPrincipal UserPrincipal principal,
                                                    @RequestParam Long orderId,
@@ -40,9 +40,9 @@ public class PaymentController {
     }
 
     /**
-     * Return URL: the customer's browser comes back here from VNPay. We verify and record the result, then
-     * redirect to the React result page: {@code <frontend-result-url>?status=success|failed|error&orderId=..&code=..}.
-     * The front end should still confirm with GET /api/orders/{id} (paymentStatus) instead of trusting the query string.
+     * Return URL: trình duyệt của khách quay về đây từ VNPay. Ta xác minh và ghi nhận kết quả, rồi
+     * chuyển hướng tới trang kết quả React: {@code <frontend-result-url>?status=success|failed|error&orderId=..&code=..}.
+     * Giao diện vẫn nên xác nhận bằng GET /api/orders/{id} (paymentStatus) thay vì tin vào chuỗi truy vấn.
      */
     @GetMapping("/vnpay-callback")
     public ResponseEntity<Void> vnpayCallback(@RequestParam Map<String, String> params) {
@@ -52,9 +52,9 @@ public class PaymentController {
         if (result.success()) {
             status = "success";
         } else if ("00".equals(result.rspCode()) || "02".equals(result.rspCode())) {
-            status = "failed";          // genuine decline / cancel at VNPay
+            status = "failed";          // khách thật sự từ chối / hủy tại VNPay
         } else {
-            status = "error";           // bad signature, unknown payment, wrong amount
+            status = "error";           // sai chữ ký, giao dịch không tồn tại, sai số tiền
         }
 
         UriComponentsBuilder target = UriComponentsBuilder.fromUriString(vnPayConfig.getFrontendResultUrl())
@@ -69,8 +69,8 @@ public class PaymentController {
     }
 
     /**
-     * IPN (server-to-server) - optional on localhost, VNPay cannot reach it there. In production set this URL
-     * in the VNPay merchant portal. VNPay expects exactly this JSON shape.
+     * IPN (server-to-server) - không bắt buộc trên localhost vì VNPay không gọi tới được. Khi chạy thật hãy đặt URL này
+     * trong cổng quản trị merchant của VNPay. VNPay yêu cầu đúng cấu trúc JSON này.
      */
     @GetMapping("/vnpay-ipn")
     public Map<String, String> vnpayIpn(@RequestParam Map<String, String> params) {

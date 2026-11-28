@@ -47,17 +47,17 @@ public class Promotion extends BaseEntity {
     @Column(name = "end_date", nullable = false)
     private LocalDateTime endDate;
 
-    /** Manual switch used by the admin ("soft delete" = active=false). Independent from the date range. */
+    /** Công tắc thủ công do admin dùng ("xóa mềm" = active=false). Độc lập với khoảng ngày. */
     @Column(name = "is_active", nullable = false)
     @Builder.Default
     private boolean active = true;
 
-    /** True when {@code now} falls inside [startDate, endDate]. */
+    /** Đúng khi {@code now} nằm trong [startDate, endDate]. */
     public boolean isWithinPeriod(LocalDateTime now) {
         return !now.isBefore(startDate) && !now.isAfter(endDate);
     }
 
-    /** A customer can use the code only when it is switched on AND inside its date range. */
+    /** Khách chỉ dùng được mã khi nó đang bật VÀ nằm trong khoảng ngày hiệu lực. */
     public boolean isUsableAt(LocalDateTime now) {
         return active && isWithinPeriod(now);
     }

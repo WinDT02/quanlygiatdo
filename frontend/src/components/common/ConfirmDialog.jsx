@@ -1,7 +1,7 @@
 import { Loader2 } from 'lucide-react';
 import Modal from './Modal';
 
-/** "Are you sure?" dialog. `danger` makes the confirm button red. */
+/** Hộp thoại "Bạn có chắc không?". `danger` làm nút xác nhận có màu đỏ. */
 export default function ConfirmDialog({ title, children, confirmLabel = 'Xác nhận', danger = false, busy = false, onConfirm, onClose }) {
   return (
     <Modal title={title} onClose={onClose} size="sm" closeDisabled={busy}>

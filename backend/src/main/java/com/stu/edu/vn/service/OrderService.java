@@ -5,6 +5,7 @@ import com.stu.edu.vn.dto.CreateOrderRequest;
 import com.stu.edu.vn.dto.OrderResponse;
 import com.stu.edu.vn.dto.PageResponse;
 import com.stu.edu.vn.dto.UpdateOrderStatusRequest;
+import com.stu.edu.vn.dto.UpdateOverweightRequest;
 import com.stu.edu.vn.entity.Customer;
 import com.stu.edu.vn.entity.Employee;
 import com.stu.edu.vn.entity.LaundryService;
@@ -53,19 +54,23 @@ public class OrderService {
     private final LaundryServiceRepository serviceRepository;
     private final PromotionService promotionService;
 
-    /** Shipping fee charged when the store picks the clothes up at the customer's address. */
+    /** Phí vận chuyển tính khi tiệm đến lấy đồ tại địa chỉ của khách. */
     @Value("${app.order.shipping-fee:15000}")
     private BigDecimal pickupShippingFee;
 
-    /** Address stored on the order when the customer drops the clothes off at the store. */
+    /** Phí phụ thu cho mỗi ký vượt quá gói (VNĐ/kg). */
+    @Value("${app.order.overweight-fee-per-kg:15000}")
+    private BigDecimal overweightFeePerKg;
+
+    /** Địa chỉ lưu trên đơn khi khách tự mang đồ đến tiệm. */
     @Value("${app.store.address:123 Đường Giặt Ủi, Phường 1, Quận 1, TP.HCM}")
     private String storeAddress;
 
-    // ------------------------------------------------------------------ create
+    // ------------------------------------------------------------------ tạo đơn
 
     /**
-     * Creates an order for the logged-in customer.
-     * Customer = taken from the JWT user. Unit prices = read from the database. Every amount is computed here.
+     * Tạo đơn hàng cho khách đang đăng nhập.
+     * Khách hàng = lấy từ user trong JWT. Đơn giá = đọc từ database. Mọi số tiền đều được tính ở đây.
      */
     @Transactional
     public OrderResponse create(UserPrincipal principal, CreateOrderRequest request) {
@@ -73,18 +78,18 @@ public class OrderService {
                 .orElseThrow(() -> new BadRequestException(
                         "Tài khoản này không có hồ sơ khách hàng nên không thể đặt đơn"));
 
-        // 1. merge duplicated services (same serviceId sent twice -> one line with summed quantity)
+        // 1. gộp các dịch vụ trùng (cùng serviceId gửi hai lần -> một dòng với số lượng cộng dồn)
         Map<Long, Integer> quantityByService = new LinkedHashMap<>();
         for (CreateOrderRequest.Item item : request.items()) {
             quantityByService.merge(item.serviceId(), item.quantity(), Integer::sum);
         }
 
-        // 2. load real services (and their real prices) from the database
+        // 2. nạp dịch vụ thật (và giá thật) từ database
         Map<Long, LaundryService> servicesById = serviceRepository.findAllById(quantityByService.keySet())
                 .stream()
                 .collect(Collectors.toMap(LaundryService::getId, Function.identity()));
 
-        // 3. delivery
+        // 3. giao nhận
         String address;
         BigDecimal shippingFee;
         if (request.deliveryMethod() == DeliveryMethod.PICKUP) {
@@ -108,7 +113,7 @@ public class OrderService {
                 .shippingFee(shippingFee)
                 .build();
 
-        // 4. items: unitPrice = service.price from DB
+        // 4. các dòng đơn: unitPrice = service.price lấy từ DB
         BigDecimal subtotal = BigDecimal.ZERO;
         for (Map.Entry<Long, Integer> entry : quantityByService.entrySet()) {
             LaundryService service = servicesById.get(entry.getKey());
@@ -127,7 +132,7 @@ public class OrderService {
             subtotal = subtotal.add(item.getLineTotal());
         }
 
-        // 5. promotion (optional): same rules as POST /api/promotions/check, shipping is never discounted
+        // 5. khuyến mãi (không bắt buộc): cùng quy tắc với POST /api/promotions/check, phí ship không bao giờ được giảm
         BigDecimal discount = BigDecimal.ZERO;
         if (request.promotionCode() != null && !request.promotionCode().isBlank()) {
             Promotion promotion = promotionService.getUsableByCode(request.promotionCode());
@@ -135,7 +140,7 @@ public class OrderService {
             order.setPromotion(promotion);
         }
 
-        // 6. totals
+        // 6. tổng tiền
         order.setSubtotalAmount(subtotal);
         order.setDiscountAmount(discount);
         order.setTotalAmount(subtotal.subtract(discount).add(shippingFee));
@@ -143,7 +148,7 @@ public class OrderService {
         return OrderResponse.from(orderRepository.save(order));
     }
 
-    // -------------------------------------------------------------------- read
+    // -------------------------------------------------------------------- đọc
 
     @Transactional(readOnly = true)
     public List<OrderResponse> getMyOrders(UserPrincipal principal) {
@@ -156,16 +161,16 @@ public class OrderService {
                 .toList();
     }
 
-    /** CUSTOMER: only own orders. ADMIN / EMPLOYEE: any order. */
+    /** CUSTOMER: chỉ đơn của mình. ADMIN / EMPLOYEE: mọi đơn. */
     @Transactional(readOnly = true)
     public OrderResponse getById(UserPrincipal principal, Long id) {
         Order order = findVisibleOrder(principal, id);
         return OrderResponse.from(order);
     }
 
-    // ------------------------------------------------------------------ update
+    // ------------------------------------------------------------------ cập nhật
 
-    /** ADMIN / EMPLOYEE moves an order through its lifecycle (see OrderStatus). */
+    /** ADMIN / EMPLOYEE chuyển đơn qua các trạng thái của nó (xem OrderStatus). */
     @Transactional
     public OrderResponse updateStatus(UserPrincipal principal, Long id, UpdateOrderStatusRequest request) {
         Order order = orderRepository.findDetailedByIdAndDeletedFalse(id)
@@ -179,10 +184,12 @@ public class OrderService {
         }
         order.setStatus(next);
         if (next == OrderStatus.COMPLETED && Boolean.TRUE.equals(request.cashCollected())) {
-            recordCashPayment(order);   // finishing the order and taking the cash happen together
+            // hoàn thành đơn và thu tiền mặt diễn ra cùng lúc: thu đủ cả tiền đơn lẫn phụ thu (nếu có)
+            recordCashPayment(order);
+            recordSurchargePayment(order);
         }
 
-        // the first staff member who handles the order is recorded as its employee
+        // nhân viên đầu tiên xử lý đơn sẽ được ghi nhận là nhân viên phụ trách
         if (order.getEmployee() == null) {
             employeeRepository.findByUserId(principal.getId()).ifPresent(order::setEmployee);
         }
@@ -190,8 +197,8 @@ public class OrderService {
     }
 
     /**
-     * ADMIN / EMPLOYEE records that the customer paid cash (COD). Only for an UNPAID order that is not cancelled.
-     * Orders paid through VNPay are already PAID, so they are rejected here with 409.
+     * ADMIN / EMPLOYEE ghi nhận khách đã trả tiền mặt (COD). Chỉ dùng cho đơn UNPAID chưa bị hủy.
+     * Đơn đã trả qua VNPay thì đã là PAID nên bị từ chối ở đây với mã 409.
      */
     @Transactional
     public OrderResponse markCashPaid(UserPrincipal principal, Long id) {
@@ -210,7 +217,58 @@ public class OrderService {
         return OrderResponse.from(order);
     }
 
-    /** UNPAID -> PAID with the time of collection; does nothing when the order is already PAID. */
+    /**
+     * ADMIN / EMPLOYEE nhập số ký vượt gói sau khi cân đồ. Tiền phụ thu = số ký vượt x phí mỗi ký.
+     * Nhập 0 để xóa phụ thu (cân nhầm). Chỉ sửa được khi đơn chưa hoàn thành/hủy và chưa thu tiền phụ thu.
+     */
+    @Transactional
+    public OrderResponse setOverweight(UserPrincipal principal, Long id, UpdateOverweightRequest request) {
+        Order order = orderRepository.findDetailedByIdAndDeletedFalse(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
+        if (order.getStatus() == OrderStatus.COMPLETED || order.getStatus() == OrderStatus.CANCELLED) {
+            throw new BadRequestException("Không thể ghi nhận vượt cân cho đơn đã hoàn thành hoặc đã hủy");
+        }
+        if (order.getSurchargePaidAt() != null) {
+            throw new ConflictException("Đã thu tiền phụ thu của đơn này nên không thể sửa số ký vượt");
+        }
+        int overweightKg = request.overweightKg();
+        order.setOverweightKg(overweightKg);
+        order.setSurchargeAmount(overweightFeePerKg.multiply(BigDecimal.valueOf(overweightKg)));
+        if (order.getEmployee() == null) {
+            employeeRepository.findByUserId(principal.getId()).ifPresent(order::setEmployee);
+        }
+        return OrderResponse.from(order);
+    }
+
+    /** ADMIN / EMPLOYEE xác nhận đã thu tiền phụ thu vượt cân (tiền mặt, thường lúc trả đồ). */
+    @Transactional
+    public OrderResponse markSurchargePaid(UserPrincipal principal, Long id) {
+        Order order = orderRepository.findDetailedByIdAndDeletedFalse(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
+        if (order.getStatus() == OrderStatus.CANCELLED) {
+            throw new BadRequestException("Đơn hàng đã bị hủy nên không thể thu phụ thu");
+        }
+        if (order.getSurchargeAmount().signum() <= 0) {
+            throw new BadRequestException("Đơn hàng này không có tiền phụ thu");
+        }
+        if (order.getSurchargePaidAt() != null) {
+            throw new ConflictException("Tiền phụ thu của đơn này đã được thu");
+        }
+        recordSurchargePayment(order);
+        if (order.getEmployee() == null) {
+            employeeRepository.findByUserId(principal.getId()).ifPresent(order::setEmployee);
+        }
+        return OrderResponse.from(order);
+    }
+
+    /** Ghi nhận đã thu phụ thu (kèm thời điểm thu); không làm gì nếu không có phụ thu hoặc đã thu rồi. */
+    private void recordSurchargePayment(Order order) {
+        if (order.getSurchargeAmount().signum() > 0 && order.getSurchargePaidAt() == null) {
+            order.setSurchargePaidAt(LocalDateTime.now());
+        }
+    }
+
+    /** UNPAID -> PAID kèm thời điểm thu tiền; không làm gì khi đơn đã PAID. */
     private void recordCashPayment(Order order) {
         if (order.getPaymentStatus() == OrderPaymentStatus.UNPAID) {
             order.setPaymentStatus(OrderPaymentStatus.PAID);
@@ -218,7 +276,7 @@ public class OrderService {
         }
     }
 
-    /** CUSTOMER cancels his own order, only while it is still PENDING. */
+    /** CUSTOMER tự hủy đơn của mình, chỉ khi đơn còn PENDING. */
     @Transactional
     public OrderResponse cancel(UserPrincipal principal, Long id) {
         Order order = findOwnedOrder(principal, id);
@@ -229,11 +287,11 @@ public class OrderService {
         return OrderResponse.from(order);
     }
 
-    // ------------------------------------------------------- staff: list & assign
+    // ------------------------------------------------------- nhân viên: danh sách & phân công
 
     /**
-     * Paginated list of all orders for ADMIN / EMPLOYEE, newest first.
-     * See {@link OrderSearchCriteria} for how {@code keyword} is interpreted.
+     * Danh sách phân trang toàn bộ đơn cho ADMIN / EMPLOYEE, mới nhất trước.
+     * Xem {@link OrderSearchCriteria} để biết {@code keyword} được hiểu thế nào.
      */
     @Transactional(readOnly = true)
     public PageResponse<OrderResponse> search(OrderStatus status, String keyword, int page, int size) {
@@ -250,15 +308,15 @@ public class OrderService {
         Page<Order> orders = orderRepository.search(status, criteria.orderId(), criteria.phone(), criteria.name(), pageable);
 
         if (!orders.isEmpty()) {
-            // initializes items + services of this page's orders with a single extra query
+            // khởi tạo items + dịch vụ của các đơn trong trang này bằng đúng một truy vấn thêm
             orderRepository.findWithItemsByIdIn(orders.getContent().stream().map(Order::getId).toList());
         }
         return PageResponse.of(orders.map(OrderResponse::from));
     }
 
     /**
-     * Assigns the employee in charge of an order.
-     * ADMIN can assign anyone; an EMPLOYEE can only assign himself (take the order).
+     * Gán nhân viên phụ trách một đơn.
+     * ADMIN gán được cho bất kỳ ai; EMPLOYEE chỉ gán cho chính mình (nhận đơn).
      */
     @Transactional
     public OrderResponse assignEmployee(UserPrincipal principal, Long orderId, AssignEmployeeRequest request) {
@@ -288,7 +346,7 @@ public class OrderService {
         return OrderResponse.from(order);
     }
 
-    // ----------------------------------------------------------------- helpers
+    // ----------------------------------------------------------------- hàm phụ
 
     private Order findVisibleOrder(UserPrincipal principal, Long id) {
         return ROLE_CUSTOMER.equals(principal.getRole())
@@ -297,7 +355,7 @@ public class OrderService {
                         .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
     }
 
-    /** Someone else's order is reported as "not found" so its existence is not leaked. */
+    /** Đơn của người khác được báo là "không tìm thấy" để không lộ sự tồn tại của nó. */
     private Order findOwnedOrder(UserPrincipal principal, Long id) {
         Order order = orderRepository.findDetailedByIdAndDeletedFalse(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));

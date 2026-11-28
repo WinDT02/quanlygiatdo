@@ -1,6 +1,6 @@
 package com.stu.edu.vn.entity.enums;
 
-/** Whether the customer has paid for an order. Independent from {@link OrderStatus} (the laundry workflow). */
+/** Khách đã thanh toán đơn hay chưa. Độc lập với {@link OrderStatus} (quy trình giặt). */
 public enum OrderPaymentStatus {
     UNPAID,
     PAID

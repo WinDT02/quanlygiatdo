@@ -1,13 +1,13 @@
 package com.stu.edu.vn.dto;
 
 /**
- * Internal result of processing a VNPay callback.
+ * Kết quả xử lý nội bộ của một lần VNPay gọi về.
  *
- * @param rspCode      code for VNPay's IPN reply: 00 ok, 01 order not found, 02 already confirmed,
- *                     04 invalid amount, 97 invalid signature
- * @param success      the money was received (this call or an earlier one)
- * @param orderId      null when the payment could not be identified
- * @param vnpResponseCode what VNPay said (vnp_ResponseCode), for the front end to explain a failure
+ * @param rspCode      mã trả lời cho IPN của VNPay: 00 thành công, 01 không tìm thấy đơn, 02 đã xác nhận trước đó,
+ *                     04 sai số tiền, 97 sai chữ ký
+ * @param success      tiền đã nhận được (trong lần gọi này hoặc lần trước)
+ * @param orderId      null khi không xác định được giao dịch
+ * @param vnpResponseCode mã VNPay trả về (vnp_ResponseCode), để giao diện giải thích khi thất bại
  */
 public record VnpayResult(String rspCode, String message, boolean success, Long orderId, String vnpResponseCode) {
 }

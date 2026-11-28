@@ -1,7 +1,7 @@
 package com.stu.edu.vn.entity.enums;
 
 public enum UserStatus {
-    PENDING,   // registered, e-mail not verified yet: cannot log in
+    PENDING,   // đã đăng ký, chưa xác minh email: chưa đăng nhập được
     ACTIVE,
     BANNED
 }

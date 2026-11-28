@@ -15,7 +15,7 @@ import Pagination from '../components/admin/Pagination';
 const FILTERS = ['ALL', 'PENDING', 'PROCESSING', 'WASHING', 'COMPLETED', 'CANCELLED'];
 const PAGE_SIZE = 10;
 
-/** The usual next step of each status = the primary one-click button of a row. */
+/** Bước kế tiếp thông thường của mỗi trạng thái = nút một chạm chính của một dòng. */
 const QUICK_ACTION = {
   PENDING: { to: 'PROCESSING', label: 'Xác nhận' },
   PROCESSING: { to: 'WASHING', label: 'Bắt đầu giặt' },
@@ -31,21 +31,21 @@ export default function OrderManagement() {
   const [data, setData] = useState({ content: [], totalPages: 0, totalElements: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [tick, setTick] = useState(0); // bump to reload the current page
+  const [tick, setTick] = useState(0); // tăng giá trị để tải lại trang hiện tại
   const [selectedId, setSelectedId] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [cancelTarget, setCancelTarget] = useState(null);
-  const [completeTarget, setCompleteTarget] = useState(null); // COMPLETED on an UNPAID order: ask about the cash first
+  const [completeTarget, setCompleteTarget] = useState(null); // COMPLETED trên đơn UNPAID: hỏi về tiền mặt trước
   const [payTarget, setPayTarget] = useState(null);
   const latestRequest = useRef(0);
 
-  // new filter -> back to the first page
+  // bộ lọc mới -> quay về trang đầu
   useEffect(() => {
     setPage(0);
   }, [status, debouncedKeyword]);
 
   useEffect(() => {
-    const requestId = ++latestRequest.current; // ignore answers that arrive after a newer request was sent
+    const requestId = ++latestRequest.current; // bỏ qua các kết quả đến sau khi đã gửi một request mới hơn
     setLoading(true);
     setError('');
     searchOrders({ status, keyword: debouncedKeyword, page, size: PAGE_SIZE })
@@ -69,12 +69,12 @@ export default function OrderManagement() {
     try {
       const updated = await updateOrderStatus(order.id, nextStatus, cashCollected);
       toast.success(`Đơn #${order.id}: ${ORDER_STATUS[nextStatus].label}${cashCollected ? ' · đã thu tiền' : ''}`);
-      // with a status filter on, the row may no longer belong to this tab -> reload; otherwise just update it
+      // khi đang lọc theo trạng thái, dòng có thể không còn thuộc tab này -> tải lại; nếu không thì chỉ cập nhật dòng
       if (status === 'ALL') replaceOrder(updated);
       else setTick((n) => n + 1);
     } catch (e) {
       toast.error(getErrorMessage(e));
-      setTick((n) => n + 1); // somebody else may have changed the order: show the real state
+      setTick((n) => n + 1); // có thể ai đó đã đổi đơn: hiện trạng thái thật
     } finally {
       setBusyId(null);
       setCancelTarget(null);

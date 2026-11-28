@@ -53,7 +53,7 @@ export function ToastProvider({ children }) {
   const remove = useCallback((id) => setToasts((list) => list.filter((t) => t.id !== id)), []);
 
   const show = useCallback((variant, message, duration = 4500) => {
-    setToasts((list) => [...list.slice(-3), { id: nextId++, variant, message, duration }]); // keep at most 4
+    setToasts((list) => [...list.slice(-3), { id: nextId++, variant, message, duration }]); // giữ tối đa 4
   }, []);
 
   const api = useMemo(

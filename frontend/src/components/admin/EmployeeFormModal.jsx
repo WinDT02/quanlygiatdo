@@ -8,7 +8,7 @@ import Field from '../auth/Field';
 import AddressAutocomplete from '../common/AddressAutocomplete';
 import SubmitButton from '../auth/SubmitButton';
 
-/** Creates a login account with role EMPLOYEE. Leave the password empty and the server generates one. */
+/** Tạo tài khoản đăng nhập với vai trò EMPLOYEE. Để trống mật khẩu thì server tự sinh một mật khẩu. */
 export default function EmployeeFormModal({ onClose, onCreated }) {
   const [form, setForm] = useState({ fullName: '', email: '', phone: '', address: '', password: '' });
   const [errors, setErrors] = useState({});

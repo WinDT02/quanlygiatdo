@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Shirt } from 'lucide-react';
 
-/** Centered card shared by Login, Register and ForgotPassword. */
+/** Thẻ căn giữa dùng chung cho Login, Register và ForgotPassword. */
 export default function AuthLayout({ title, subtitle, children, footer }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-sky-50 to-blue-100 px-4 py-10">

@@ -10,15 +10,15 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * Authenticated principal. Controllers can receive it with {@code @AuthenticationPrincipal UserPrincipal p}
- * to get the current user id (from the JWT context) instead of trusting ids sent by the client.
+ * Principal đã xác thực. Controller nhận được nó bằng {@code @AuthenticationPrincipal UserPrincipal p}
+ * để lấy id người dùng hiện tại (từ JWT context) thay vì tin các id do client gửi.
  */
 public class UserPrincipal implements UserDetails {
 
     private final Long id;
     private final String email;
     private final String fullName;
-    private final String password;      // BCrypt hash, null for Google accounts
+    private final String password;      // Mã băm BCrypt, null với tài khoản Google
     private final String role;          // ADMIN | EMPLOYEE | CUSTOMER
     private final boolean enabled;
 

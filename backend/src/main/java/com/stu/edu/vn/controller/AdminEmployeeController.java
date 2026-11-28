@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/** ADMIN only (enforced by the /api/admin/** rule in SecurityConfig). */
+/** Chỉ ADMIN (được ép bởi luật /api/admin/** trong SecurityConfig). */
 @RestController
 @RequestMapping("/api/admin/employees")
 @RequiredArgsConstructor
@@ -26,7 +26,7 @@ public class AdminEmployeeController {
 
     private final EmployeeService employeeService;
 
-    /** GET /api/admin/employees  or  ?status=ACTIVE to list only staff who can take orders. */
+    /** GET /api/admin/employees  hoặc  ?status=ACTIVE để chỉ liệt kê nhân viên có thể nhận đơn. */
     @GetMapping
     public List<EmployeeResponse> list(@RequestParam(required = false) UserStatus status) {
         return employeeService.list(status);

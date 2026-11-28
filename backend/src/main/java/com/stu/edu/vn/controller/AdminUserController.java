@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** ADMIN only (enforced by the /api/admin/** rule in SecurityConfig). */
+/** Chỉ ADMIN (được ép bởi luật /api/admin/** trong SecurityConfig). */
 @RestController
 @RequestMapping("/api/admin/users")
 @RequiredArgsConstructor
@@ -21,7 +21,7 @@ public class AdminUserController {
 
     private final UserManagementService userManagementService;
 
-    /** {id} is the USER id (EmployeeResponse.userId), not the employee id. */
+    /** {id} là id USER (EmployeeResponse.userId), không phải id nhân viên. */
     @PutMapping("/{id}/status")
     public UserStatusResponse updateStatus(@AuthenticationPrincipal UserPrincipal admin,
                                            @PathVariable Long id,

@@ -4,7 +4,7 @@ import java.util.List;
 
 public record ServiceReviewsResponse(
         Long serviceId,
-        /** 1 decimal place, e.g. 4.3. It is 0.0 when the service has no review yet. */
+        /** 1 chữ số thập phân, ví dụ 4.3. Bằng 0.0 khi dịch vụ chưa có đánh giá nào. */
         double averageRating,
         long totalReviews,
         int page,

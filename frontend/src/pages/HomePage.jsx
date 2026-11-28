@@ -21,7 +21,7 @@ const PROMISES = [
   { icon: Percent, title: 'Ưu đãi thường xuyên', text: 'Nhiều mã khuyến mãi cho khách mới và khách thân thiết.' },
 ];
 
-const REVIEW_SERVICE_LIMIT = 8; // reviews are per service in the API, so the home page samples the first services
+const REVIEW_SERVICE_LIMIT = 8; // đánh giá được lấy theo từng dịch vụ trong API, nên trang chủ lấy mẫu từ vài dịch vụ đầu
 
 export default function HomePage() {
   const [services, setServices] = useState([]);
@@ -43,11 +43,11 @@ export default function HomePage() {
         setServices(list);
         setLoading(false);
 
-        // reviews are a bonus: if they fail the price list still shows
+        // đánh giá chỉ là phần thêm: nếu lỗi thì bảng giá vẫn hiện
         const results = await Promise.allSettled(list.slice(0, REVIEW_SERVICE_LIMIT).map((s) => fetchServiceReviews(s.id, 0, 6)));
         if (cancelled) return;
         const nextRatings = {};
-        const seen = new Map(); // one review can belong to several services: keep it once
+        const seen = new Map(); // một đánh giá có thể thuộc nhiều dịch vụ: chỉ giữ một lần
         results.forEach((result, index) => {
           if (result.status !== 'fulfilled') return;
           const data = result.value;
@@ -77,7 +77,7 @@ export default function HomePage() {
 
   return (
     <div>
-      {/* hero */}
+      {/* banner đầu trang */}
       <section className="bg-gradient-to-br from-blue-600 to-sky-500 text-white">
         <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-16 sm:px-6 md:grid-cols-2 lg:px-8 lg:py-24">
           <div>
@@ -98,7 +98,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* promotions */}
+      {/* khuyến mãi */}
       {promotions.length > 0 && (
         <section className="border-b border-amber-200 bg-amber-50">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 text-sm sm:px-6 lg:px-8">
@@ -113,7 +113,7 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* price list */}
+      {/* bảng giá */}
       <section id="bang-gia" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-14 sm:px-6 lg:px-8">
         <h2 className="text-center text-3xl font-bold text-gray-900">Bảng giá dịch vụ</h2>
         <p className="mt-2 text-center text-gray-500">Giá niêm yết rõ ràng, không phát sinh chi phí ẩn.</p>
@@ -155,7 +155,7 @@ export default function HomePage() {
         )}
       </section>
 
-      {/* process */}
+      {/* quy trình */}
       <section className="bg-white py-14">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <h2 className="text-center text-3xl font-bold text-gray-900">Quy trình đơn giản</h2>
@@ -174,7 +174,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* promises */}
+      {/* cam kết */}
       <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <h2 className="text-center text-3xl font-bold text-gray-900">Cam kết của chúng tôi</h2>
         <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -188,7 +188,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* reviews */}
+      {/* đánh giá */}
       {reviews.length > 0 && (
         <section className="bg-blue-50 py-14">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -208,7 +208,7 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* final call to action */}
+      {/* lời kêu gọi hành động ở cuối trang */}
       <section className="mx-auto max-w-4xl px-4 py-14 text-center">
         <h2 className="text-2xl font-bold text-gray-900">Sẵn sàng có quần áo sạch thơm?</h2>
         <Link to="/booking" className="mt-5 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-8 py-3 text-sm font-semibold text-white hover:bg-blue-700">

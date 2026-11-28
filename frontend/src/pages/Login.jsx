@@ -10,11 +10,11 @@ import GoogleLoginButton from '../components/auth/GoogleLoginButton';
 import SubmitButton from '../components/auth/SubmitButton';
 import VerifyOtpPanel from '../components/auth/VerifyOtpPanel';
 
-const NOT_ACTIVATED = 'chưa được kích hoạt'; // the 403 message of POST /auth/login for an unverified account
+const NOT_ACTIVATED = 'chưa được kích hoạt'; // thông báo 403 của POST /auth/login với tài khoản chưa xác minh
 
 /**
- * E-mail/password login + Google. A 403 "not activated" switches the card to the OTP form (no need to register again).
- * After success GuestRoute redirects, so this page only calls loginSuccess().
+ * Đăng nhập bằng email/mật khẩu + Google. Lỗi 403 "chưa kích hoạt" sẽ chuyển thẻ sang form OTP (không cần đăng ký lại).
+ * Sau khi thành công GuestRoute sẽ chuyển trang, nên trang này chỉ gọi loginSuccess().
  */
 export default function Login() {
   const { loginSuccess } = useAuth();
@@ -23,7 +23,7 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [verifyEmail, setVerifyEmail] = useState(null); // set -> show the OTP form for this e-mail
+  const [verifyEmail, setVerifyEmail] = useState(null); // đã đặt -> hiện form OTP cho email này
 
   const handleSubmit = async (event) => {
     event.preventDefault();

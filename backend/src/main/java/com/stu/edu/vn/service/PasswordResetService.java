@@ -21,13 +21,13 @@ import java.time.LocalDateTime;
 import java.util.HexFormat;
 
 /**
- * Forgot / reset password with a 6-digit e-mail code.
+ * Quên / đặt lại mật khẩu bằng mã 6 chữ số gửi qua email.
  * <ul>
- *   <li>code valid 5 minutes, one active code per user (a new request replaces the old one);</li>
- *   <li>only a SHA-256 hash is stored, never the code;</li>
- *   <li>5 wrong guesses destroy the code (6 digits alone could otherwise be brute-forced);</li>
- *   <li>at most one e-mail per minute per account;</li>
- *   <li>the API never reveals whether an e-mail is registered.</li>
+ *   <li>mã có hiệu lực 5 phút, mỗi người dùng chỉ có một mã đang dùng (yêu cầu mới thay mã cũ);</li>
+ *   <li>chỉ lưu mã băm SHA-256, không bao giờ lưu chính mã;</li>
+ *   <li>đoán sai 5 lần thì hủy mã (chỉ 6 chữ số thì có thể bị dò từng số);</li>
+ *   <li>mỗi tài khoản tối đa một email mỗi phút;</li>
+ *   <li>API không bao giờ tiết lộ email có được đăng ký hay không.</li>
  * </ul>
  */
 @Service
@@ -45,14 +45,14 @@ public class PasswordResetService {
     private final PasswordEncoder passwordEncoder;
     private final EmailService emailService;
 
-    /** Step 1. Silent when nothing should be sent (unknown e-mail, banned, Google account, cool-down). */
+    /** Bước 1. Im lặng khi không cần gửi gì (email lạ, bị khóa, tài khoản Google, đang trong thời gian chờ). */
     @Transactional
     public void requestReset(ForgotPasswordRequest request) {
         String email = normalize(request.email());
         User user = userRepository.findByEmail(email).orElse(null);
         if (user == null
                 || user.getStatus() != UserStatus.ACTIVE
-                || user.getAuthProvider() != AuthProvider.LOCAL) {      // Google accounts have no password to reset
+                || user.getAuthProvider() != AuthProvider.LOCAL) {      // Tài khoản Google không có mật khẩu để đặt lại
             return;
         }
 
@@ -73,8 +73,8 @@ public class PasswordResetService {
     }
 
     /**
-     * Step 2. Every failure about the code gives the same message. noRollbackFor: the wrong-guess counter
-     * (and the destroyed code) must be saved even though we then throw.
+     * Bước 2. Mọi lỗi liên quan đến mã đều trả cùng một thông báo. noRollbackFor: bộ đếm đoán sai
+     * (và việc hủy mã) phải được lưu dù sau đó ta ném lỗi.
      */
     @Transactional(noRollbackFor = BadRequestException.class)
     public void resetPassword(ResetPasswordRequest request) {
@@ -107,11 +107,11 @@ public class PasswordResetService {
         }
 
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
-        user.setRefreshTokenHash(null);       // forget any refresh token issued before the reset
+        user.setRefreshTokenHash(null);       // hủy mọi refresh token đã cấp trước lần đặt lại này
         clearOtp(user);
     }
 
-    // ----------------------------------------------------------------- helpers
+    // ----------------------------------------------------------------- hàm phụ
 
     private void clearOtp(User user) {
         user.setOtpReset(null);
@@ -119,12 +119,12 @@ public class PasswordResetService {
         user.setOtpResetAttempts(0);
     }
 
-    /** 000000-999999, zero padded. */
+    /** 000000-999999, đệm số 0 ở đầu. */
     static String generateOtp() {
         return String.format("%06d", RANDOM.nextInt(1_000_000));
     }
 
-    /** SHA-256(email:otp) as hex; the e-mail acts as a per-user salt. */
+    /** SHA-256(email:otp) dạng hex; email đóng vai trò salt riêng cho từng người dùng. */
     static String hash(String email, String otp) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")

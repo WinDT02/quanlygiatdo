@@ -6,13 +6,13 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 
-/** Body of POST /api/promotions/check. */
+/** Nội dung của POST /api/promotions/check. */
 public record CheckPromotionRequest(
         @NotBlank(message = "Vui lòng nhập mã khuyến mãi")
         @Size(max = 50, message = "Mã khuyến mãi tối đa 50 ký tự")
         String code,
 
-        /** Optional: current subtotal of the cart (before shipping). When given, the discount amount is previewed. */
+        /** Không bắt buộc: tạm tính hiện tại của giỏ hàng (chưa gồm phí ship). Khi có thì xem trước được số tiền giảm. */
         @DecimalMin(value = "0", message = "Tạm tính không được âm")
         BigDecimal subtotal
 ) {

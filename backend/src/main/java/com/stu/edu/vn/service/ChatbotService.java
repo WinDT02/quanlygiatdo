@@ -8,6 +8,7 @@ import com.stu.edu.vn.exception.ResourceNotFoundException;
 import com.stu.edu.vn.repository.ChatbotCatalogRepository;
 import com.stu.edu.vn.security.UserPrincipal;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,10 +25,10 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Rule-based support bot, no external AI. The question is lower-cased and stripped of Vietnamese accents,
+ * Chatbot hỗ trợ theo luật, không dùng AI bên ngoài. Câu hỏi được chuyển sang chữ thường và bỏ dấu tiếng Việt,
  * so "Bảng giá", "bang gia" and "BẢNG GIÁ" are the same. Rules are tried in order and the FIRST match wins;
  * the order matters ("hoàn tiền" must come before "tiền", "giảm giá" before "giá").
- * Answers about prices, promotions and orders come straight from the database.
+ * Câu trả lời về giá, khuyến mãi và đơn hàng lấy trực tiếp từ database.
  */
 @Service
 @RequiredArgsConstructor
@@ -45,11 +46,15 @@ public class ChatbotService {
     private final PromotionService promotionService;
     private final OrderService orderService;
 
-    /** One answer rule: any keyword (whole word or phrase, accent-free) triggers it. */
+    /** Phí phụ thu mỗi ký vượt gói, dùng chung cấu hình với OrderService. */
+    @Value("${app.order.overweight-fee-per-kg:15000}")
+    private BigDecimal overweightFeePerKg;
+
+    /** Một luật trả lời: chỉ cần khớp một từ khóa (nguyên từ hoặc nguyên cụm, không dấu) là kích hoạt. */
     private record Rule(String intent, List<String> keywords) {
     }
 
-    // ORDER MATTERS - first match wins. Keywords are written with accents for readability and normalized at start-up.
+    // THỨ TỰ QUAN TRỌNG - luật khớp đầu tiên thắng. Từ khóa viết có dấu cho dễ đọc và được chuẩn hóa khi khởi động.
     private static final List<Rule> RULES = List.of(
             new Rule("REFUND", List.of("hoàn tiền", "hủy đơn", "huỷ đơn", "hoàn lại tiền", "trả lại tiền")),
             new Rule("ORDER", List.of("đơn hàng", "đơn của tôi", "kiểm tra đơn", "giặt xong chưa", "trạng thái đơn", "tra cứu đơn", "xem đơn")),
@@ -67,9 +72,9 @@ public class ChatbotService {
             .map(r -> new Rule(r.intent(), r.keywords().stream().map(ChatbotService::normalize).toList()))
             .toList();
 
-    // ------------------------------------------------------------------ entry point
+    // ------------------------------------------------------------------ điểm vào
 
-    /** {@code principal} is null for a guest. */
+    /** {@code principal} là null với khách chưa đăng nhập. */
     @Transactional(readOnly = true)
     public ChatbotResponse ask(UserPrincipal principal, String message) {
         String text = normalize(message);
@@ -80,7 +85,7 @@ public class ChatbotService {
         // an explicit order number ("#6", "đơn 6") always means an order lookup
         String digits = extractOrderDigits(text);
         if (digits != null) {
-            if (digits.length() > 18) {   // cannot be a real id (and would overflow a long)
+            if (digits.length() > 18) {   // không thể là id thật (và sẽ tràn kiểu long)
                 return reply("ORDER", "Mã đơn không hợp lệ. Bạn kiểm tra lại mã đơn trong mục \"Đơn của tôi\" nhé.");
             }
             return reply("ORDER", orderAnswer(principal, Long.parseLong(digits)));
@@ -110,7 +115,7 @@ public class ChatbotService {
         };
     }
 
-    // ------------------------------------------------------------------ group A: database
+    // ------------------------------------------------------------------ nhóm A: database
 
     private String priceAnswer() {
         List<ChatbotCatalogRepository.ServiceRow> services = catalogRepository.findActiveServices();
@@ -120,6 +125,11 @@ public class ChatbotService {
         StringBuilder sb = new StringBuilder("Bảng giá dịch vụ hiện tại:");
         for (ChatbotCatalogRepository.ServiceRow s : services) {
             sb.append("\n• ").append(s.getName()).append(": ").append(vnd(s.getPrice())).append("/").append(s.getUnit());
+        }
+        boolean hasPackage = services.stream().anyMatch(s -> "gói".equalsIgnoreCase(s.getUnit()));
+        if (hasPackage) {
+            sb.append("\n\nLưu ý: đồ vượt quá số ký của gói sẽ tính thêm ").append(vnd(overweightFeePerKg))
+                    .append("/kg, thu bằng tiền mặt khi nhận đồ.");
         }
         sb.append("\n\nBạn có thể đặt giặt ngay ở mục \"Đặt giặt\" trên thanh menu.");
         return sb.toString();
@@ -144,7 +154,7 @@ public class ChatbotService {
         return sb.toString();
     }
 
-    /** {@code orderId == null} -> the customer's latest order. Only a logged-in CUSTOMER sees orders, and only his own. */
+    /** {@code orderId == null} -> đơn mới nhất của khách. Chỉ CUSTOMER đã đăng nhập mới xem được đơn, và chỉ đơn của chính mình. */
     private String orderAnswer(UserPrincipal principal, Long orderId) {
         if (principal == null) {
             return "Bạn vui lòng đăng nhập để mình tra cứu trạng thái đơn hàng của bạn nhé.";
@@ -156,13 +166,13 @@ public class ChatbotService {
         OrderResponse order;
         try {
             if (orderId != null) {
-                order = orderService.getById(principal, orderId);   // ownership is checked there
+                order = orderService.getById(principal, orderId);   // quyền sở hữu được kiểm tra ở đó
             } else {
                 List<OrderResponse> mine = orderService.getMyOrders(principal);
                 if (mine.isEmpty()) {
                     return "Bạn chưa có đơn hàng nào. Hãy đặt giặt ở mục \"Đặt giặt\" nhé!";
                 }
-                order = mine.get(0);                                   // newest first
+                order = mine.get(0);                                   // mới nhất trước
             }
         } catch (ResourceNotFoundException ex) {
             return "Mình không tìm thấy đơn #" + orderId + " trong tài khoản của bạn. Bạn kiểm tra lại mã đơn trong mục \"Đơn của tôi\" nhé.";
@@ -180,6 +190,11 @@ public class ChatbotService {
         }
         sb.append("\n• Tổng tiền: ").append(vnd(o.totalAmount()));
         sb.append("\n• Thanh toán: ").append(paymentLabel(o));
+        if (o.surchargeAmount() != null && o.surchargeAmount().signum() > 0) {
+            sb.append("\n• Phụ thu vượt cân (").append(plain(o.overweightKg())).append(" kg): ")
+                    .append(vnd(o.surchargeAmount()))
+                    .append(o.surchargePaidAt() != null ? " (đã thu)" : " (thu bằng tiền mặt khi nhận đồ)");
+        }
         if (o.employeeName() != null && !o.employeeName().isBlank()) {
             sb.append("\n• Nhân viên phụ trách: ").append(o.employeeName());
         }
@@ -223,7 +238,7 @@ public class ChatbotService {
         };
     }
 
-    // ------------------------------------------------------------------ group B: FAQ
+    // ------------------------------------------------------------------ nhóm B: câu hỏi thường gặp
 
     private String paymentAnswer() {
         return "Tiệm hỗ trợ 2 hình thức thanh toán:\n"
@@ -273,7 +288,7 @@ public class ChatbotService {
                 + "Bạn muốn hỏi về chủ đề nào?";
     }
 
-    // ------------------------------------------------------------------ helpers
+    // ------------------------------------------------------------------ hàm phụ
 
     private ChatbotResponse reply(String intent, String text) {
         return new ChatbotResponse(text, intent);
@@ -287,7 +302,7 @@ public class ChatbotService {
         return m.group(1) != null ? m.group(1) : m.group(2);
     }
 
-    /** Whole-word / whole-phrase match: "ma" matches "ma giam gia" but not "may giat". */
+    /** Khớp nguyên từ / nguyên cụm: "ma" khớp "ma giam gia" nhưng không khớp "may giat". */
     private static boolean matches(String text, List<String> keywords) {
         String padded = " " + text + " ";
         for (String keyword : keywords) {

@@ -1,9 +1,9 @@
 package com.stu.edu.vn.dto;
 
 /**
- * Result of creating an employee.
- * {@code temporaryPassword} is filled ONLY when the server generated the password; it is shown once
- * (only the BCrypt hash is stored) and is null when the admin chose the password himself.
+ * Kết quả tạo nhân viên.
+ * {@code temporaryPassword} chỉ có giá trị KHI server tự sinh mật khẩu; chỉ hiển thị một lần
+ * (database chỉ lưu mã băm BCrypt) và là null khi admin tự đặt mật khẩu.
  */
 public record EmployeeCreatedResponse(
         EmployeeResponse employee,

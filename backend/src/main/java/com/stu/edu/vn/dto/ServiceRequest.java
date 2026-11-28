@@ -9,7 +9,7 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 
-/** Body of POST /api/services and PUT /api/services/{id}. */
+/** Nội dung của POST /api/services và PUT /api/services/{id}. */
 public record ServiceRequest(
         @NotBlank(message = "Tên dịch vụ không được để trống")
         @Size(max = 255, message = "Tên dịch vụ tối đa 255 ký tự")
@@ -29,7 +29,7 @@ public record ServiceRequest(
         @Size(max = 500, message = "Đường dẫn ảnh tối đa 500 ký tự")
         String imageUrl,
 
-        /** Optional. Create: defaults to ACTIVE. Update: null keeps the current status. */
+        /** Không bắt buộc. Tạo mới: mặc định ACTIVE. Cập nhật: null thì giữ nguyên trạng thái hiện tại. */
         ServiceStatus status
 ) {
 }

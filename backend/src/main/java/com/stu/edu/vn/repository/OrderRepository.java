@@ -19,7 +19,7 @@ import java.util.Optional;
 @Repository
 public interface OrderRepository extends JpaRepository<Order, Long> {
 
-    /** Order with everything needed to build an OrderResponse, loaded in one go (no N+1). */
+    /** Đơn hàng kèm mọi thứ cần để dựng OrderResponse, nạp trong một lần (không bị N+1). */
     @EntityGraph(attributePaths = {
             "items", "items.service",
             "customer", "customer.user",
@@ -27,7 +27,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             "promotion"})
     Optional<Order> findDetailedByIdAndDeletedFalse(Long id);
 
-    /** Customer's own orders, newest first (soft-deleted orders are hidden). */
+    /** Đơn của chính khách, mới nhất trước (đơn đã xóa mềm bị ẩn). */
     @EntityGraph(attributePaths = {
             "items", "items.service",
             "customer", "customer.user",
@@ -35,12 +35,12 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             "promotion"})
     List<Order> findByCustomerIdAndDeletedFalseOrderByOrderedAtDescIdDesc(Long customerId);
 
-    // ---------------------------------------------------------------- staff list
+    // ---------------------------------------------------------------- danh sách cho nhân viên
 
     /**
-     * Paginated list for ADMIN / EMPLOYEE. Every filter is optional (null = ignore).
-     * Only to-one associations are fetched here: fetching the items collection in the same query would
-     * force Hibernate to paginate in memory. Items are loaded afterwards by {@link #findWithItemsByIdIn}.
+     * Danh sách phân trang cho ADMIN / EMPLOYEE. Mọi bộ lọc đều không bắt buộc (null = bỏ qua).
+     * Ở đây chỉ nạp các quan hệ to-one: nếu nạp luôn tập items trong cùng một truy vấn thì
+     * Hibernate phải phân trang trong bộ nhớ. Các dòng đơn được nạp sau đó bằng {@link #findWithItemsByIdIn}.
      */
     @EntityGraph(attributePaths = {"customer", "customer.user", "employee", "employee.user", "promotion"})
     @Query(value = """
@@ -66,8 +66,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
                        Pageable pageable);
 
     /**
-     * Initializes the items (and their services) of orders that are already in the persistence context.
-     * Second step of the "paginate, then fetch the collection" pattern.
+     * Khởi tạo các items (và dịch vụ của chúng) của những đơn đã nằm trong persistence context.
+     * Bước hai của mẫu "phân trang trước, nạp tập con sau".
      */
     @Query("""
             select distinct o from Order o
@@ -77,18 +77,18 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             """)
     List<Order> findWithItemsByIdIn(@Param("ids") Collection<Long> ids);
 
-    // ----------------------------------------------------------------- dashboard
+    // ----------------------------------------------------------------- thống kê
 
-    /** Sum of total_amount for one status; null when there are no rows. */
-    @Query("select sum(o.totalAmount) from Order o where o.status = :status and o.deleted = false")
+    /** Tổng total_amount theo một trạng thái; null khi không có dòng nào. */
+    @Query("select sum(o.totalAmount + o.surchargeAmount) from Order o where o.status = :status and o.deleted = false")
     BigDecimal sumTotalAmountByStatus(@Param("status") OrderStatus status);
 
     @Query("select o.status as status, count(o) as total from Order o where o.deleted = false group by o.status")
     List<StatusCountRow> countGroupedByStatus();
 
-    /** (date, amount) of orders with the given status since {@code from}; summed per day in Java. */
+    /** (ngày, số tiền) của các đơn có trạng thái cho trước kể từ {@code from}; được cộng theo ngày trong Java. */
     @Query("""
-            select o.orderedAt as orderedAt, o.totalAmount as totalAmount
+            select o.orderedAt as orderedAt, (o.totalAmount + o.surchargeAmount) as totalAmount
             from Order o
             where o.status = :status and o.deleted = false and o.orderedAt >= :from
             """)

@@ -8,8 +8,8 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * Read-only price list for the chatbot. A native query on purpose: it depends only on the
- * {@code services} table (schema.sql), not on the entity's field or enum names.
+ * Bảng giá chỉ để đọc cho chatbot. Cố ý dùng truy vấn native: nó chỉ phụ thuộc vào bảng
+ * {@code services} (schema.sql), không phụ thuộc tên trường hay enum của entity.
  */
 public interface ChatbotCatalogRepository extends Repository<LaundryService, Long> {
 

@@ -1,8 +1,8 @@
 package com.stu.edu.vn.dto;
 
 /**
- * @param reply  plain text, may contain line breaks ("\n") and "•" bullets
- * @param intent which rule answered (PRICE, PROMOTION, ORDER, PAYMENT, ... or FALLBACK); handy for logging and tests
+ * @param reply  văn bản thuần, có thể chứa xuống dòng ("\n") và dấu đầu dòng "•"
+ * @param intent luật nào đã trả lời (PRICE, PROMOTION, ORDER, PAYMENT, ... hoặc FALLBACK); tiện cho việc ghi log và kiểm thử
  */
 public record ChatbotResponse(String reply, String intent) {
 }

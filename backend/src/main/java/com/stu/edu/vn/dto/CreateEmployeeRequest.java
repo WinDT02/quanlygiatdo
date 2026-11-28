@@ -5,7 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/** Body of POST /api/admin/employees. */
+/** Nội dung của POST /api/admin/employees. */
 public record CreateEmployeeRequest(
         @NotBlank(message = "Họ tên không được để trống")
         @Size(max = 255, message = "Họ tên tối đa 255 ký tự")
@@ -16,7 +16,7 @@ public record CreateEmployeeRequest(
         @Size(max = 191, message = "Email tối đa 191 ký tự")
         String email,
 
-        /** Optional. Omit it (or send null) and the server generates a random password and returns it once. */
+        /** Không bắt buộc. Bỏ trống (hoặc gửi null) thì server tự sinh mật khẩu ngẫu nhiên và trả về một lần duy nhất. */
         @Size(min = 6, max = 72, message = "Mật khẩu phải từ 6 đến 72 ký tự")
         String password,
 

@@ -1,8 +1,8 @@
 package com.stu.edu.vn.entity.enums;
 
-/** Outcome of one payment attempt at the gateway. */
+/** Kết quả của một lần thanh toán tại cổng thanh toán. */
 public enum PaymentStatus {
-    PENDING,    // URL created, waiting for the gateway result
+    PENDING,    // đã tạo URL, đang chờ kết quả từ cổng thanh toán
     SUCCESS,
     FAILED
 }

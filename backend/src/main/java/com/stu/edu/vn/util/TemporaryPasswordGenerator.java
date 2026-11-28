@@ -3,9 +3,9 @@ package com.stu.edu.vn.util;
 import java.security.SecureRandom;
 
 /**
- * Generates a random password for accounts created by an admin (e.g. new employees).
- * Uses {@link SecureRandom}; ambiguous characters (0/O, 1/l/I) are left out so it is easy to read out loud.
- * The result always contains at least one upper-case letter, one lower-case letter and one digit.
+ * Sinh mật khẩu ngẫu nhiên cho tài khoản do admin tạo (ví dụ nhân viên mới).
+ * Dùng {@link SecureRandom}; bỏ các ký tự dễ nhầm (0/O, 1/l/I) để dễ đọc thành tiếng.
+ * Kết quả luôn có ít nhất một chữ hoa, một chữ thường và một chữ số.
  */
 public final class TemporaryPasswordGenerator {
 
@@ -28,7 +28,7 @@ public final class TemporaryPasswordGenerator {
         for (int i = 3; i < LENGTH; i++) {
             chars[i] = pick(ALL);
         }
-        // Fisher-Yates shuffle so the three guaranteed characters are not always at the front
+        // Xáo trộn Fisher-Yates để ba ký tự bắt buộc không luôn nằm ở đầu
         for (int i = LENGTH - 1; i > 0; i--) {
             int j = RANDOM.nextInt(i + 1);
             char tmp = chars[i];

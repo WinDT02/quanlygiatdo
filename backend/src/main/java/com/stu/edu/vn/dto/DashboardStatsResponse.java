@@ -5,15 +5,15 @@ import java.util.List;
 import java.util.Map;
 
 public record DashboardStatsResponse(
-        /** Sum of total_amount of COMPLETED orders (all time). */
+        /** Tổng total_amount của các đơn COMPLETED (từ trước đến nay). */
         BigDecimal totalRevenue,
         long totalOrders,
-        /** Always contains all 5 statuses (0 when empty): PENDING, PROCESSING, WASHING, COMPLETED, CANCELLED. */
+        /** Luôn có đủ 5 trạng thái (bằng 0 nếu rỗng): PENDING, PROCESSING, WASHING, COMPLETED, CANCELLED. */
         Map<String, Long> ordersByStatus,
         long totalCustomers,
         long newCustomersToday,
         long newCustomersLast7Days,
-        /** Oldest day first, always 7 entries ending today. Revenue of COMPLETED orders grouped by order date. */
+        /** Ngày cũ nhất trước, luôn có 7 phần tử kết thúc ở hôm nay. Doanh thu các đơn COMPLETED gom theo ngày đặt. */
         List<DailyRevenueResponse> revenueLast7Days
 ) {
 }

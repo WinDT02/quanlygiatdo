@@ -19,7 +19,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** The logged-in user edits his own profile / password. Every method works on the principal, never on an id from the client. */
+/** Người dùng đã đăng nhập sửa hồ sơ / mật khẩu của chính mình. Mọi phương thức đều làm việc trên principal, không bao giờ dùng id từ client. */
 @Service
 @RequiredArgsConstructor
 public class ProfileService {
@@ -36,8 +36,8 @@ public class ProfileService {
     }
 
     /**
-     * Name lives on the account; phone and address live on the Customer / Employee row.
-     * An ADMIN has no such row, so only the name is stored for him.
+     * Họ tên nằm ở tài khoản; số điện thoại và địa chỉ nằm ở dòng Customer / Employee.
+     * ADMIN không có dòng như vậy nên chỉ lưu họ tên.
      */
     @Transactional
     public UserResponse update(UserPrincipal principal, UpdateProfileRequest request) {
@@ -64,7 +64,7 @@ public class ProfileService {
         return authService.getCurrentUser(user.getId());
     }
 
-    /** Needs the current password. Google-only accounts have no password to change. */
+    /** Cần mật khẩu hiện tại. Tài khoản chỉ dùng Google không có mật khẩu để đổi. */
     @Transactional
     public void changePassword(UserPrincipal principal, ChangePasswordRequest request) {
         User user = findUser(principal);

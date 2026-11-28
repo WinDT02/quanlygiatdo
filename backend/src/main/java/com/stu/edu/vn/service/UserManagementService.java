@@ -20,11 +20,11 @@ public class UserManagementService {
     private final UserRepository userRepository;
 
     /**
-     * Locks (BANNED) or unlocks (ACTIVE) an account. Takes effect immediately: the JWT filter reloads the
-     * user from the database on every request, so an already-issued token of a banned user stops working.
+     * Khóa (BANNED) hoặc mở khóa (ACTIVE) một tài khoản. Có hiệu lực ngay: bộ lọc JWT nạp lại
+     * user từ database ở mỗi request, nên token đã cấp của người bị khóa sẽ ngừng hoạt động.
      * <p>
-     * Safety rules: an admin cannot change his own status, and ADMIN accounts cannot be locked through
-     * this API (otherwise the system could end up with no usable admin).
+     * Quy tắc an toàn: admin không đổi trạng thái của chính mình, và tài khoản ADMIN không bị khóa qua
+     * API này (nếu không hệ thống có thể không còn admin nào dùng được).
      */
     @Transactional
     public UserStatusResponse updateStatus(UserPrincipal admin, Long userId, UpdateUserStatusRequest request) {
@@ -44,7 +44,7 @@ public class UserManagementService {
         }
         user.setStatus(request.status());
         if (request.status() == UserStatus.ACTIVE && !user.isVerified()) {
-            // an admin activating a never-verified account vouches for it manually
+            // admin kích hoạt một tài khoản chưa từng xác minh nghĩa là tự bảo lãnh cho nó
             user.setVerified(true);
             user.setOtpRegister(null);
             user.setOtpRegisterExpires(null);

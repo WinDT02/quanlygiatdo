@@ -51,9 +51,9 @@ public class AuthService {
     private final RegistrationVerificationService registrationVerificationService;
 
     /**
-     * Creates a CUSTOMER account in status PENDING plus its linked Customer profile (1-1 through user_id),
-     * atomically, and e-mails a 6-digit code. No token is issued: the account can only log in after
-     * {@link #verifyRegister} has activated it.
+     * Tạo tài khoản CUSTOMER ở trạng thái PENDING cùng hồ sơ Customer liên kết (1-1 qua user_id),
+     * trong một giao dịch, và gửi email mã 6 chữ số. Không cấp token: tài khoản chỉ đăng nhập được sau khi
+     * {@link #verifyRegister} kích hoạt nó.
      */
     @Transactional
     public UserResponse register(RegisterRequest request) {
@@ -96,9 +96,9 @@ public class AuthService {
     }
 
     /**
-     * Authenticates through Spring Security (BCrypt check, banned-account check),
-     * then issues an access token.
-     * Wrong credentials -> BadCredentialsException (401); banned account -> DisabledException (403).
+     * Xác thực qua Spring Security (kiểm tra BCrypt, kiểm tra tài khoản bị khóa),
+     * rồi cấp access token.
+     * Sai thông tin đăng nhập -> BadCredentialsException (401); tài khoản bị khóa -> DisabledException (403).
      */
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
@@ -118,9 +118,9 @@ public class AuthService {
     }
 
     /**
-     * Spring Security rejects a non-ACTIVE account before it looks at the password. So that the reason is only
-     * revealed to someone who knows the password, we check it here: wrong password -> plain 401; right password ->
-     * "not activated yet" (PENDING) or "locked" (BANNED).
+     * Spring Security từ chối tài khoản không ACTIVE trước khi kiểm tra mật khẩu. Để lý do chỉ được
+     * tiết lộ cho người biết mật khẩu, ta kiểm tra ở đây: sai mật khẩu -> 401 chung chung; đúng mật khẩu ->
+     * "chưa kích hoạt" (PENDING) hoặc "đã bị khóa" (BANNED).
      */
     private RuntimeException explainDisabledAccount(String email, String rawPassword, DisabledException original) {
         User user = userRepository.findByEmail(email).orElse(null);
@@ -132,9 +132,9 @@ public class AuthService {
     }
 
     /**
-     * Step 2 of registration: checks the e-mail code, activates the account and signs the customer in.
-     * Not @Transactional on purpose: the activation commits in {@link RegistrationVerificationService}
-     * (a wrong code must still count as an attempt), then the token is issued.
+     * Bước 2 của đăng ký: kiểm tra mã email, kích hoạt tài khoản và đăng nhập luôn cho khách.
+     * Cố ý không dùng @Transactional: việc kích hoạt được commit trong {@link RegistrationVerificationService}
+     * (nhập sai mã vẫn phải tính là một lần thử), sau đó mới cấp token.
      */
     public AuthResponse verifyRegister(VerifyRegisterRequest request) {
         User user = registrationVerificationService.verifyAndActivate(request.email(), request.otp());
@@ -143,16 +143,16 @@ public class AuthService {
     }
 
     /**
-     * Sign in (or sign up on first use) with a Google ID token sent by the React app.
+     * Đăng nhập (hoặc tự đăng ký ở lần đầu) bằng Google ID token do ứng dụng React gửi lên.
      * <ol>
-     *   <li>the token is verified by {@link GoogleTokenVerifier} (signature, expiry, our client id);</li>
-     *   <li>known Google account (provider GOOGLE + sub) -> log in;</li>
-     *   <li>unknown account -> create a CUSTOMER with no password plus its Customer profile;</li>
-     *   <li>the e-mail already belongs to another account -> 409. We do NOT auto-link, because local
-     *       registration does not verify e-mail yet, so linking would let anyone take over an account
-     *       by registering someone else's address first.</li>
+     *   <li>token được {@link GoogleTokenVerifier} kiểm tra (chữ ký, hạn dùng, client id của ta);</li>
+     *   <li>tài khoản Google đã biết (provider GOOGLE + sub) -> đăng nhập;</li>
+     *   <li>tài khoản chưa biết -> tạo CUSTOMER không mật khẩu cùng hồ sơ Customer;</li>
+     *   <li>email đã thuộc về tài khoản khác -> 409. Ta KHÔNG tự liên kết, vì đăng ký
+     *       thường chưa xác minh email, nên liên kết sẽ cho phép bất kỳ ai chiếm tài khoản
+     *       bằng cách đăng ký trước với email của người khác.</li>
      * </ol>
-     * Banned account -> DisabledException (403), same as the password login.
+     * Tài khoản bị khóa -> DisabledException (403), giống đăng nhập bằng mật khẩu.
      */
     @Transactional
     public AuthResponse loginWithGoogle(GoogleLoginRequest request) {
@@ -191,19 +191,19 @@ public class AuthService {
         User user = userRepository.save(User.builder()
                 .fullName(fullName)
                 .email(email)
-                .passwordHash(null)                    // Google accounts have no password
+                .passwordHash(null)                    // Tài khoản Google không có mật khẩu
                 .role(customerRole)
                 .authProvider(AuthProvider.GOOGLE)
                 .providerId(info.subject())
                 .status(UserStatus.ACTIVE)
-                .verified(true)                        // Google already verified the e-mail
+                .verified(true)                        // Google đã xác minh email
                 .build());
 
         customerRepository.save(Customer.builder().user(user).build());
         return user;
     }
 
-    /** Profile of the user identified by the JWT (id comes from the security context, never from the client). */
+    /** Hồ sơ của người dùng xác định bởi JWT (id lấy từ security context, không bao giờ từ client). */
     @Transactional(readOnly = true)
     public UserResponse getCurrentUser(Long userId) {
         User user = userRepository.findById(userId)

@@ -1,6 +1,6 @@
 package com.stu.edu.vn.exception;
 
-/** HTTP 401 - the credentials / token the client sent (e.g. a Google id_token) are not acceptable. */
+/** HTTP 401 - thông tin đăng nhập / token client gửi (ví dụ Google id_token) không chấp nhận được. */
 public class UnauthorizedException extends RuntimeException {
     public UnauthorizedException(String message) {
         super(message);

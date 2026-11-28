@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 
 /**
- * 6 boxes for a numeric code. Typing moves to the next box, Backspace to the previous one, pasting "123456"
- * fills them all. `value` is the whole code as a string. `autoFocus` focuses the first empty box on mount.
+ * 6 ô cho mã số. Gõ thì nhảy sang ô kế, Backspace lùi về ô trước, dán "123456"
+ * sẽ điền đủ các ô. `value` là toàn bộ mã dạng chuỗi. `autoFocus` focus vào ô trống đầu tiên khi mount.
  */
 export default function OtpInput({ value, onChange, length = 6, disabled = false, autoFocus = true }) {
   const refs = useRef([]);
@@ -14,7 +14,7 @@ export default function OtpInput({ value, onChange, length = 6, disabled = false
     if (autoFocus) refs.current[0]?.focus();
   }, [autoFocus]);
 
-  // when the parent clears the code (wrong OTP) put the cursor back on the first box
+  // khi component cha xóa mã (OTP sai) thì đưa con trỏ về ô đầu tiên
   useEffect(() => {
     if (value === '' && !disabled) refs.current[0]?.focus();
   }, [value, disabled]);

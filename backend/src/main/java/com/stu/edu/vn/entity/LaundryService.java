@@ -8,8 +8,8 @@ import lombok.experimental.SuperBuilder;
 import java.math.BigDecimal;
 
 /**
- * A laundry service in the catalogue (table "services").
- * Named LaundryService to avoid confusion with Spring's service layer classes.
+ * Một dịch vụ giặt trong danh mục (bảng "services").
+ * Đặt tên LaundryService để không nhầm với các lớp tầng service của Spring.
  */
 @Getter
 @Setter

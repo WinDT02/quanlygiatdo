@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 import javax.crypto.SecretKey;
 import java.util.Date;
 
-/** Creates and validates HS256-signed access tokens (jjwt 0.12.x). */
+/** Tạo và kiểm tra access token ký HS256 (jjwt 0.12.x). */
 @Slf4j
 @Component
 public class JwtTokenProvider {
@@ -52,7 +52,7 @@ public class JwtTokenProvider {
         return accessExpirationMs / 1000;
     }
 
-    /** True when the signature is valid and the token is not expired. */
+    /** Đúng khi chữ ký hợp lệ và token chưa hết hạn. */
     public boolean validateToken(String token) {
         try {
             parseClaims(token);

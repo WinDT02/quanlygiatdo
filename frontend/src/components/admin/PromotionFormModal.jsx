@@ -11,7 +11,7 @@ const inputClass = (hasError) =>
 
 const localValue = (iso) => (iso ? iso.slice(0, 16) : '');
 
-/** Create (promotion = null) or edit a promotion. The backend discount model is a percentage (0-100]. */
+/** Tạo mới (promotion = null) hoặc sửa một khuyến mãi. Mô hình giảm giá của backend là phần trăm (0-100]. */
 export default function PromotionFormModal({ promotion, onClose, onSaved }) {
   const toast = useToast();
   const editing = Boolean(promotion);

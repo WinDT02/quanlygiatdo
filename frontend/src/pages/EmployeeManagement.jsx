@@ -22,7 +22,7 @@ function CopyButton({ text, label }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      /* clipboard blocked: the text is selectable on screen anyway */
+      /* trình duyệt chặn clipboard: chữ vẫn chọn được trên màn hình */
     }
   };
   return (
@@ -69,7 +69,7 @@ export default function EmployeeManagement() {
     const next = statusTarget.status === 'ACTIVE' ? 'BANNED' : 'ACTIVE';
     setBusy(true);
     try {
-      await updateUserStatus(statusTarget.userId, next); // userId, not the employee id
+      await updateUserStatus(statusTarget.userId, next); // userId, không phải id nhân viên
       toast.success(next === 'BANNED' ? `Đã khóa tài khoản ${statusTarget.fullName}` : `Đã mở khóa tài khoản ${statusTarget.fullName}`);
       setEmployees((list) => list.map((e) => (e.id === statusTarget.id ? { ...e, status: next } : e)));
       setStatusTarget(null);

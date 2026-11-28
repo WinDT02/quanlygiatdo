@@ -1,6 +1,6 @@
 import { Star } from 'lucide-react';
 
-/** Read-only stars when `onChange` is missing, clickable stars when it is given. `value` can be fractional (4.3). */
+/** Chỉ đọc (hiện sao) khi thiếu `onChange`, bấm được khi có `onChange`. `value` có thể là số thập phân (4.3). */
 export default function StarRating({ value = 0, onChange, size = 'h-5 w-5' }) {
   return (
     <span className="inline-flex items-center gap-0.5" role={onChange ? 'radiogroup' : 'img'} aria-label={`${value} trên 5 sao`}>

@@ -18,9 +18,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Maps exceptions to JSON errors. Intentionally has NO catch-all Exception handler, so Spring's
- * built-in handling (404, 405, 415 ...) keeps working.
- * Errors thrown inside the security filter chain are handled by the entry point / access-denied handler instead.
+ * Chuyển exception thành lỗi JSON. Cố ý KHÔNG có handler bắt mọi Exception, để các xử lý
+ * có sẵn của Spring (404, 405, 415 ...) vẫn hoạt động.
+ * Lỗi ném ra bên trong chuỗi bộ lọc bảo mật do entry point / access-denied handler xử lý thay.
  */
 @Slf4j
 @RestControllerAdvice
@@ -44,13 +44,13 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.NOT_FOUND, ex.getMessage(), Map.of());
     }
 
-    /** Malformed JSON, or a value that is not a valid enum constant (e.g. status "DONE"). */
+    /** JSON sai định dạng, hoặc giá trị không phải hằng số enum hợp lệ (ví dụ status "DONE"). */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiError> handleUnreadable(HttpMessageNotReadableException ex) {
         return build(HttpStatus.BAD_REQUEST, "Dữ liệu gửi lên không đúng định dạng hoặc có giá trị không hợp lệ", Map.of());
     }
 
-    /** e.g. GET /api/orders?status=DONE (not a valid OrderStatus) or a non-numeric id in the path. */
+    /** ví dụ GET /api/orders?status=DONE (không phải OrderStatus hợp lệ) hoặc id trên đường dẫn không phải số. */
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiError> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
         return build(HttpStatus.BAD_REQUEST, "Giá trị của tham số '" + ex.getName() + "' không hợp lệ", Map.of());
@@ -103,7 +103,7 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.FORBIDDEN, "Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.", Map.of());
     }
 
-    /** Thrown by @PreAuthorize inside controllers. */
+    /** Được ném bởi @PreAuthorize bên trong controller. */
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiError> handleAccessDenied(AccessDeniedException ex) {
         return build(HttpStatus.FORBIDDEN, "Không có quyền truy cập", Map.of());

@@ -11,7 +11,7 @@ import { useToast } from '../components/common/Toast';
 
 const AuthContext = createContext(null);
 
-const MAX_TIMEOUT_MS = 2 ** 31 - 1; // setTimeout overflows above ~24.8 days
+const MAX_TIMEOUT_MS = 2 ** 31 - 1; // setTimeout bị tràn khi vượt ~24,8 ngày
 
 function readStoredUser() {
   try {
@@ -21,7 +21,7 @@ function readStoredUser() {
   }
 }
 
-/** True when a token is stored and its client-side expiry time has not passed. */
+/** True khi có token lưu sẵn và thời điểm hết hạn phía client chưa qua. */
 function hasUsableToken() {
   if (!localStorage.getItem(TOKEN_KEY)) return false;
   const expiresAt = Number(localStorage.getItem(EXPIRES_KEY));
@@ -29,21 +29,21 @@ function hasUsableToken() {
 }
 
 /**
- * Must be rendered INSIDE <BrowserRouter> and <ToastProvider> (it redirects and shows messages).
+ * Phải render BÊN TRONG <BrowserRouter> và <ToastProvider> (nó chuyển trang và hiện thông báo).
  *
- * Exposes: user, accessToken, role, isAuthenticated, loading, loginSuccess(authResponse), logout(), refreshUser().
+ * Cung cấp: user, accessToken, role, isAuthenticated, loading, loginSuccess(authResponse), logout(), refreshUser().
  */
 export function AuthProvider({ children }) {
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
 
-  // Start from what is in localStorage (no flash of "logged out"), then confirm with the server below.
+  // Bắt đầu từ những gì có trong localStorage (không bị nháy "chưa đăng nhập"), rồi xác nhận lại với server ở bên dưới.
   const [user, setUser] = useState(() => (hasUsableToken() ? readStoredUser() : null));
   const [accessToken, setAccessToken] = useState(() => (hasUsableToken() ? localStorage.getItem(TOKEN_KEY) : null));
-  const [loading, setLoading] = useState(() => hasUsableToken()); // true while the startup GET /auth/me runs
+  const [loading, setLoading] = useState(() => hasUsableToken()); // true trong lúc GET /auth/me lúc khởi động đang chạy
 
-  // The event handlers below must see the *current* page without being re-subscribed on every navigation.
+  // Các event handler bên dưới phải thấy trang *hiện tại* mà không bị đăng ký lại mỗi lần chuyển trang.
   const locationRef = useRef(location);
   useEffect(() => {
     locationRef.current = location;
@@ -55,7 +55,7 @@ export function AuthProvider({ children }) {
     setAccessToken(null);
   }, []);
 
-  /** Call with the body of POST /auth/login, /auth/verify-register or /auth/google: { accessToken, expiresIn, user }. */
+  /** Gọi với body của POST /auth/login, /auth/verify-register hoặc /auth/google: { accessToken, expiresIn, user }. */
   const loginSuccess = useCallback((authResponse) => {
     const { accessToken: token, expiresIn, user: profile } = authResponse;
     localStorage.setItem(TOKEN_KEY, token);
@@ -71,7 +71,7 @@ export function AuthProvider({ children }) {
     navigate('/login', { replace: true });
   }, [resetSession, navigate]);
 
-  /** Re-reads the profile from the server (e.g. after the user edits his phone number). */
+  /** Đọc lại hồ sơ từ server (ví dụ sau khi người dùng sửa số điện thoại). */
   const refreshUser = useCallback(async () => {
     const profile = await axiosClient.get('/auth/me');
     localStorage.setItem(USER_KEY, JSON.stringify(profile));
@@ -79,8 +79,8 @@ export function AuthProvider({ children }) {
     return profile;
   }, []);
 
-  /** The session is over (401, token timer, or logout in another tab): clean up and go to the login page. */
-  /** Replace the stored profile with one the server just returned (e.g. after editing the profile page). */
+  /** Phiên đã kết thúc (401, hết hạn token, hoặc đăng xuất ở tab khác): dọn dẹp và về trang đăng nhập. */
+  /** Thay hồ sơ đang lưu bằng hồ sơ server vừa trả về (ví dụ sau khi sửa ở trang hồ sơ). */
   const updateUser = useCallback((profile) => {
     localStorage.setItem(USER_KEY, JSON.stringify(profile));
     setUser(profile);
@@ -96,7 +96,7 @@ export function AuthProvider({ children }) {
     [resetSession, navigate, toast],
   );
 
-  // 1) Page (re)load: ask the server who we are. The token may have expired, or the account may have been locked.
+  // 1) Tải (lại) trang: hỏi server ta là ai. Token có thể đã hết hạn, hoặc tài khoản có thể đã bị khóa.
   useEffect(() => {
     if (!hasUsableToken()) {
       clearStoredSession();
@@ -104,8 +104,8 @@ export function AuthProvider({ children }) {
       return undefined;
     }
     let cancelled = false;
-    // silent401: a stale token on a public page must not throw the visitor to /login;
-    // PrivateRoute redirects by itself if the page really is private.
+    // silent401: token cũ ở trang công khai không được đẩy khách tới /login;
+    // PrivateRoute tự chuyển hướng nếu trang đó thật sự là trang riêng tư.
     axiosClient
       .get('/auth/me', { silent401: true })
       .then((profile) => {
@@ -114,8 +114,8 @@ export function AuthProvider({ children }) {
         setUser(profile);
       })
       .catch(() => {
-        // 401 -> the interceptor already cleared storage and the event handler below resets state.
-        // Network error -> keep the stored session and let the next request decide.
+        // 401 -> interceptor đã xóa storage và event handler bên dưới sẽ reset state.
+        // Lỗi mạng -> giữ phiên đã lưu và để request kế tiếp quyết định.
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -125,14 +125,14 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  // 2) Any later request that gets a 401 (interceptor event).
+  // 2) Bất kỳ request nào sau đó nhận 401 (sự kiện từ interceptor).
   useEffect(() => {
     const onExpired = (event) => handleSessionExpired(Boolean(event.detail?.silent));
     window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
   }, [handleSessionExpired]);
 
-  // 3) The token reaches its expiry time while the tab stays open.
+  // 3) Token tới thời điểm hết hạn trong khi tab vẫn mở.
   useEffect(() => {
     if (!accessToken) return undefined;
     const expiresAt = Number(localStorage.getItem(EXPIRES_KEY));
@@ -142,7 +142,7 @@ export function AuthProvider({ children }) {
     return () => clearTimeout(timer);
   }, [accessToken, handleSessionExpired]);
 
-  // 4) Logged out (or in) in another browser tab.
+  // 4) Đăng xuất (hoặc đăng nhập) ở một tab trình duyệt khác.
   useEffect(() => {
     const onStorage = (event) => {
       if (event.key !== TOKEN_KEY) return;

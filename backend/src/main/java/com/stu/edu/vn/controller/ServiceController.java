@@ -21,8 +21,8 @@ public class ServiceController {
     private final ServiceCatalogService serviceCatalogService;
 
     /**
-     * Public: ACTIVE services only.
-     * An authenticated ADMIN can add ?all=true to also see INACTIVE ones (to re-activate them).
+     * Công khai: chỉ các dịch vụ ACTIVE.
+     * ADMIN đã đăng nhập có thể thêm ?all=true để xem cả dịch vụ INACTIVE (để kích hoạt lại).
      */
     @GetMapping
     public List<ServiceResponse> list(@RequestParam(defaultValue = "false") boolean all,
@@ -45,14 +45,14 @@ public class ServiceController {
         return serviceCatalogService.update(id, request);
     }
 
-    /** Soft delete -> status INACTIVE. */
+    /** Xóa mềm -> trạng thái INACTIVE. */
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         serviceCatalogService.deactivate(id);
         return ResponseEntity.noContent().build();
     }
 
-    /** principal is null for anonymous requests. */
+    /** principal là null với request ẩn danh. */
     private boolean isAdmin(UserPrincipal principal) {
         return principal != null && "ADMIN".equals(principal.getRole());
     }

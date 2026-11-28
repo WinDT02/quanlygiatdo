@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { formatVND } from '../../utils/format';
 
-// Colours follow the data-viz palette (series 1, validated against the light surface). One series -> one hue.
+// Màu theo bảng màu data-viz (series 1, đã kiểm tra trên nền sáng). Một series -> một tông màu.
 const BAR = '#2a78d6';
-const BAR_MUTED = '#cfd8e6'; // context bars when one bar (today) is the point
+const BAR_MUTED = '#cfd8e6'; // các cột làm nền khi chỉ một cột (hôm nay) là điểm cần nhấn
 const GRID = '#e7e6e1';
 const BASELINE = '#b8b7b0';
 
@@ -13,7 +13,7 @@ const M = { top: 14, right: 12, bottom: 30, left: 52 };
 
 export function parseDay(iso) {
   const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y, m - 1, d); // local date: new Date('2026-11-04') would be shifted by the time zone
+  return new Date(y, m - 1, d); // ngày theo giờ địa phương: new Date('2026-11-04') sẽ bị lệch do múi giờ
 }
 const shortDay = (iso) => {
   const d = parseDay(iso);
@@ -29,7 +29,7 @@ export function compactVND(n) {
   return String(v);
 }
 
-/** Top of the y axis: 1, 2, 4, 8 or 10 × 10^k, so the 4 grid steps are round numbers. */
+/** Đỉnh trục y: 1, 2, 4, 8 hoặc 10 × 10^k, để 4 vạch lưới là các số tròn. */
 export function niceMax(value) {
   if (value <= 0) return 4;
   const exp = 10 ** Math.floor(Math.log10(value));
@@ -38,15 +38,15 @@ export function niceMax(value) {
   return nf * exp;
 }
 
-/** Column with only its top corners rounded (4px), sitting on the baseline. */
+/** Cột chỉ bo hai góc trên (4px), đặt trên đường nền. */
 function columnPath(x, y, w, h) {
   const r = Math.min(4, h, w / 2);
   return `M${x},${y + h} L${x},${y + r} Q${x},${y} ${x + r},${y} L${x + w - r},${y} Q${x + w},${y} ${x + w},${y + r} L${x + w},${y + h} Z`;
 }
 
 /**
- * Daily revenue as thin columns. `emphasizeLast` greys every bar except the last one (the "today" view).
- * Hover or keyboard focus on a day shows a tooltip; the table switch gives the same numbers as text.
+ * Doanh thu theo ngày dạng cột mảnh. `emphasizeLast` làm xám mọi cột trừ cột cuối (chế độ "hôm nay").
+ * Rê chuột hoặc focus bàn phím vào một ngày sẽ hiện tooltip; nút chuyển bảng cho cùng số liệu dạng chữ.
  */
 export default function RevenueChart({ data, emphasizeLast = false }) {
   const [hover, setHover] = useState(null);
@@ -91,7 +91,7 @@ export default function RevenueChart({ data, emphasizeLast = false }) {
       ) : (
         <div className="relative">
           <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`Biểu đồ cột doanh thu ${data.length} ngày, tổng ${formatVND(total)}`}>
-            {/* grid + y labels */}
+            {/* lưới + nhãn trục y */}
             {[0, 1, 2, 3, 4].map((i) => {
               const v = (max / 4) * i;
               return (
@@ -113,7 +113,7 @@ export default function RevenueChart({ data, emphasizeLast = false }) {
                   {i % labelEvery === 0 || isLast ? (
                     <text x={x + barW / 2} y={H - 10} textAnchor="middle" className={isLast && emphasizeLast ? 'fill-gray-900' : 'fill-gray-500'} fontSize="11" fontWeight={isLast && emphasizeLast ? 600 : 400}>{shortDay(d.date)}</text>
                   ) : null}
-                  {/* hit target: the whole column band, much wider than the bar */}
+                  {/* vùng bắt sự kiện: cả dải cột, rộng hơn cột rất nhiều */}
                   <rect
                     x={M.left + band * i}
                     y={M.top}

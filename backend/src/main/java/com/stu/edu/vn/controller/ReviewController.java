@@ -19,14 +19,14 @@ public class ReviewController {
 
     private final ReviewService reviewService;
 
-    /** CUSTOMER only (SecurityConfig). */
+    /** Chỉ CUSTOMER (SecurityConfig). */
     @PostMapping
     public ResponseEntity<ReviewResponse> create(@AuthenticationPrincipal UserPrincipal principal,
                                                  @Valid @RequestBody CreateReviewRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(reviewService.create(principal, request));
     }
 
-    /** Public. GET /api/reviews/service/1?page=0&size=10 */
+    /** Công khai. GET /api/reviews/service/1?page=0&size=10 */
     @GetMapping("/service/{serviceId}")
     public ServiceReviewsResponse byService(@PathVariable Long serviceId,
                                             @RequestParam(defaultValue = "0") int page,

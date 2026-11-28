@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 
-/** 401 JSON for requests without a valid token. */
+/** JSON 401 cho các request không có token hợp lệ. */
 @Component
 public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
 

@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Open to guests (SecurityConfig). {@code principal} is null when the caller is not logged in. */
+/** Mở cho khách chưa đăng nhập (SecurityConfig). {@code principal} là null khi người gọi chưa đăng nhập. */
 @RestController
 @RequestMapping("/api/chatbot")
 @RequiredArgsConstructor

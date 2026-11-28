@@ -35,15 +35,15 @@ public class ReviewService {
     private final LaundryServiceRepository serviceRepository;
 
     /**
-     * A customer reviews one of HIS OWN orders, which must be COMPLETED, at most once.
-     * Marks orders.is_reviewed = true so the front-end can hide the "Review" button.
+     * Khách đánh giá một trong các đơn CỦA CHÍNH MÌNH, đơn phải COMPLETED, và tối đa một lần.
+     * Đánh dấu orders.is_reviewed = true để giao diện ẩn nút "Đánh giá".
      */
     @Transactional
     public ReviewResponse create(UserPrincipal principal, CreateReviewRequest request) {
         Customer customer = customerRepository.findByUserId(principal.getId())
                 .orElseThrow(() -> new BadRequestException("Chỉ tài khoản khách hàng mới có thể đánh giá"));
 
-        // someone else's (or a missing / soft-deleted) order is reported as "not found"
+        // đơn của người khác (hoặc không tồn tại / đã xóa mềm) đều báo là "không tìm thấy"
         Order order = orderRepository.findById(request.orderId())
                 .filter(o -> !o.isDeleted() && o.getCustomer().getId().equals(customer.getId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
@@ -66,7 +66,7 @@ public class ReviewService {
         return ReviewResponse.from(review);
     }
 
-    /** Public: visible reviews of a service (newest first) + average rating. */
+    /** Công khai: các đánh giá đang hiển thị của một dịch vụ (mới nhất trước) + điểm trung bình. */
     @Transactional(readOnly = true)
     public ServiceReviewsResponse getByService(Long serviceId, int page, int size) {
         if (!serviceRepository.existsById(serviceId)) {

@@ -33,8 +33,8 @@ public class DashboardService {
     }
 
     /**
-     * @param chartDays length of the revenue series (1..92). The admin dashboard asks for 31 days, which covers
-     *                  "today", "last 7 days" and "this month"; the field keeps its old name revenueLast7Days.
+     * @param chartDays độ dài chuỗi doanh thu (1..92). Trang thống kê admin hỏi 31 ngày, đủ cho
+     *                  "hôm nay", "7 ngày qua" và "tháng này"; trường vẫn giữ tên cũ revenueLast7Days.
      */
     @Transactional(readOnly = true)
     public DashboardStatsResponse getStats(int chartDays) {
@@ -44,13 +44,13 @@ public class DashboardService {
         LocalDateTime chartStart = today.minusDays(days - 1L).atStartOfDay();
         LocalDateTime last7Start = today.minusDays(6).atStartOfDay();
 
-        // revenue: COMPLETED orders only
+        // doanh thu: chỉ tính đơn COMPLETED
         BigDecimal totalRevenue = orderRepository.sumTotalAmountByStatus(OrderStatus.COMPLETED);
         if (totalRevenue == null) {
             totalRevenue = BigDecimal.ZERO;
         }
 
-        // orders by status (every status present, even with 0)
+        // số đơn theo trạng thái (đủ mọi trạng thái, kể cả bằng 0)
         Map<String, Long> ordersByStatus = new LinkedHashMap<>();
         for (OrderStatus status : OrderStatus.values()) {
             ordersByStatus.put(status.name(), 0L);
@@ -69,7 +69,7 @@ public class DashboardService {
                 revenueLastDays(today, chartStart, days));
     }
 
-    /** Revenue per day for the last 7 days (today included), zero-filled so the chart has no gaps. */
+    /** Doanh thu từng ngày trong 7 ngày gần nhất (gồm hôm nay), điền 0 để biểu đồ không bị đứt quãng. */
     private List<DailyRevenueResponse> revenueLastDays(LocalDate today, LocalDateTime chartStart, int days) {
         Map<LocalDate, BigDecimal> revenueByDay = new LinkedHashMap<>();
         Map<LocalDate, Long> countByDay = new LinkedHashMap<>();
@@ -81,7 +81,7 @@ public class DashboardService {
 
         orderRepository.findRevenueRows(OrderStatus.COMPLETED, chartStart).forEach(row -> {
             LocalDate day = row.getOrderedAt().toLocalDate();
-            if (revenueByDay.containsKey(day)) {          // ignores orders dated in the future
+            if (revenueByDay.containsKey(day)) {          // bỏ qua các đơn có ngày trong tương lai
                 revenueByDay.merge(day, row.getTotalAmount(), BigDecimal::add);
                 countByDay.merge(day, 1L, Long::sum);
             }

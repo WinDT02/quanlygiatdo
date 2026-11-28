@@ -10,7 +10,7 @@ public record OrderItemResponse(
         String serviceName,
         String unit,
         Integer quantity,
-        BigDecimal unitPrice,   // price snapshot at order time
+        BigDecimal unitPrice,   // giá chụp lại tại thời điểm đặt đơn
         BigDecimal lineTotal
 ) {
     public static OrderItemResponse from(OrderItem item) {

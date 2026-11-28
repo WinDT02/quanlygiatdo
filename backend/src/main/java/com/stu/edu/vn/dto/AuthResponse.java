@@ -2,8 +2,8 @@ package com.stu.edu.vn.dto;
 
 public record AuthResponse(
         String accessToken,
-        String tokenType,   // always "Bearer"
-        long expiresIn,     // seconds
+        String tokenType,   // luôn là "Bearer"
+        long expiresIn,     // giây
         UserResponse user
 ) {
     public static AuthResponse bearer(String accessToken, long expiresInSeconds, UserResponse user) {

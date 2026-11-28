@@ -17,11 +17,11 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
 
     boolean existsByUserId(Long userId);
 
-    /** All staff with their account loaded (no N+1), sorted by name. */
+    /** Toàn bộ nhân viên kèm tài khoản được nạp sẵn (không bị N+1), sắp xếp theo tên. */
     @Query("select e from Employee e join fetch e.user u order by u.fullName asc, e.id asc")
     List<Employee> findAllWithUser();
 
-    /** Staff whose account has the given status (e.g. ACTIVE only, to pick someone for an order). */
+    /** Nhân viên có tài khoản ở trạng thái cho trước (ví dụ chỉ ACTIVE, để chọn người xử lý đơn). */
     @Query("select e from Employee e join fetch e.user u where u.status = :status order by u.fullName asc, e.id asc")
     List<Employee> findAllWithUserByStatus(@Param("status") UserStatus status);
 }

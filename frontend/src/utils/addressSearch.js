@@ -1,18 +1,18 @@
-// Address suggestions for the <AddressAutocomplete> box.
+// Gợi ý địa chỉ cho ô <AddressAutocomplete>.
 //
-//  * With VITE_GOOGLE_MAPS_API_KEY set  -> Google Places API (New) "autocomplete" (same data as Google Maps).
-//  * Without a key                      -> Photon (OpenStreetMap data, free, no key) so the box works out of the box.
+//  * Có đặt VITE_GOOGLE_MAPS_API_KEY  -> Google Places API (New) "autocomplete" (cùng dữ liệu với Google Maps).
+//  * Không có key                     -> Photon (dữ liệu OpenStreetMap, miễn phí, không cần key) nên ô vẫn chạy ngay khi chưa cấu hình.
 //
-// Both return a plain array of { id, text, secondary? } where `text` is the full address that is written into the input.
+// Cả hai trả về mảng thường gồm { id, text, secondary? }, trong đó `text` là địa chỉ đầy đủ được ghi vào ô nhập.
 
 const GOOGLE_KEY = import.meta.env?.VITE_GOOGLE_MAPS_API_KEY ?? '';
 
-// Bias the results towards Ho Chi Minh City (the shop's service area); suggestions elsewhere in Vietnam still appear.
+// Ưu tiên kết quả quanh TP. Hồ Chí Minh (khu vực phục vụ của tiệm); gợi ý ở nơi khác trong Việt Nam vẫn hiện.
 const BIAS = { lat: 10.7769, lng: 106.7009, radiusMeters: 50000 };
 
 export const hasGooglePlaces = () => Boolean(GOOGLE_KEY);
 
-/** One random token per "typing session"; Google bills a whole session as one request when the same token is reused. */
+/** Một token ngẫu nhiên cho mỗi "phiên gõ"; Google tính tiền cả phiên là một request khi dùng lại cùng token. */
 export function newSessionToken() {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -58,7 +58,7 @@ async function searchGoogle(query, { signal, sessionToken }) {
 export function formatPhotonFeature(props = {}) {
   const street = props.street
     ? [props.housenumber, props.street].filter(Boolean).join(' ')
-    : props.name; // a named place (building, shop...) has no street line
+    : props.name; // một địa điểm có tên (tòa nhà, cửa hàng...) thì không có dòng tên đường
   const parts = [
     street,
     props.name && props.street && props.name !== props.street ? props.name : null, // "Chung cư X" after the street

@@ -8,7 +8,7 @@ import SubmitButton from '../auth/SubmitButton';
 const inputClass = (hasError) =>
   `mt-1 w-full rounded-lg border px-3 py-2.5 text-sm outline-none focus:ring-2 ${hasError ? 'border-red-400 focus:ring-red-200' : 'border-gray-300 focus:border-blue-500 focus:ring-blue-200'}`;
 
-/** Create (service = null) or edit a laundry service. Field errors from the backend validation are shown under each box. */
+/** Tạo mới (service = null) hoặc sửa một dịch vụ giặt. Lỗi theo trường từ validate của backend được hiện ngay dưới mỗi ô. */
 export default function ServiceFormModal({ service, onClose, onSaved }) {
   const toast = useToast();
   const editing = Boolean(service);

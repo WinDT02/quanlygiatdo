@@ -12,8 +12,8 @@ import SubmitButton from '../components/auth/SubmitButton';
 const RESEND_SECONDS = 60;
 
 /**
- * Step 1: e-mail -> POST /auth/forgot-password (always answers 200, even for unknown e-mails).
- * Step 2: code + new password -> POST /auth/reset-password, then back to /login with the e-mail filled in.
+ * Bước 1: email -> POST /auth/forgot-password (luôn trả 200, kể cả với email lạ).
+ * Bước 2: mã + mật khẩu mới -> POST /auth/reset-password, rồi về /login với email đã điền sẵn.
  */
 export default function ForgotPassword() {
   const navigate = useNavigate();
@@ -89,7 +89,7 @@ export default function ForgotPassword() {
       });
     } catch (e) {
       setError(getErrorMessage(e));
-      if (e.response?.status === 400 && /OTP/.test(e.response.data?.message ?? '')) setOtp(''); // wrong / expired code
+      if (e.response?.status === 400 && /OTP/.test(e.response.data?.message ?? '')) setOtp(''); // mã sai / hết hạn
     } finally {
       setSubmitting(false);
     }

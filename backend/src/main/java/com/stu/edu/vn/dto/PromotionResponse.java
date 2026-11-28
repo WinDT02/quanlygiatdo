@@ -15,8 +15,8 @@ public record PromotionResponse(
         BigDecimal discountPercent,
         LocalDateTime startDate,
         LocalDateTime endDate,
-        boolean active,             // admin switch
-        boolean usableNow           // active AND inside the date range, at the moment of the request
+        boolean active,             // công tắc bật/tắt của admin
+        boolean usableNow           // đang bật VÀ nằm trong khoảng ngày hiệu lực, tại thời điểm gửi request
 ) {
     public static PromotionResponse from(Promotion p, LocalDateTime now) {
         return new PromotionResponse(

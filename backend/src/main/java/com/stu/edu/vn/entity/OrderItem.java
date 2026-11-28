@@ -30,7 +30,7 @@ public class OrderItem extends BaseEntity {
     @Column(name = "quantity", nullable = false)
     private Integer quantity;
 
-    /** Price snapshot copied from the database (never from the client) at order time. */
+    /** Giá chụp lại từ database (không bao giờ từ client) tại thời điểm đặt đơn. */
     @Column(name = "unit_price", nullable = false, precision = 12, scale = 2)
     private BigDecimal unitPrice;
 

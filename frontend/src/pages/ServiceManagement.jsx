@@ -36,7 +36,7 @@ export default function ServiceManagement() {
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('ALL');
   const [search, setSearch] = useState('');
-  const [formTarget, setFormTarget] = useState(undefined); // undefined = closed, null = new, object = edit
+  const [formTarget, setFormTarget] = useState(undefined); // undefined = đóng, null = tạo mới, object = sửa
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
@@ -63,7 +63,7 @@ export default function ServiceManagement() {
 
   const replace = (saved) => setServices((list) => list.map((s) => (s.id === saved.id ? saved : s)));
 
-  // the PUT endpoint takes the whole service, so the toggle sends the current values with the other status
+  // endpoint PUT nhận cả dịch vụ, nên nút bật/tắt gửi các giá trị hiện tại cùng trạng thái còn lại
   const toggle = async (service) => {
     const status = service.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
     setBusyId(service.id);

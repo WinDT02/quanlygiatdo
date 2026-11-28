@@ -12,9 +12,9 @@ import SubmitButton from '../components/auth/SubmitButton';
 import VerifyOtpPanel from '../components/auth/VerifyOtpPanel';
 
 const EMPTY_FORM = { fullName: '', email: '', phone: '', address: '', password: '', confirmPassword: '' };
-const PENDING_VERIFY = 'chưa xác thực'; // the 409 message of POST /auth/register for an e-mail waiting for its OTP
+const PENDING_VERIFY = 'chưa xác thực'; // thông báo 409 của POST /auth/register với email đang chờ OTP
 
-/** Same rules as the backend's RegisterRequest, so most mistakes are caught before the request is sent. */
+/** Cùng quy tắc với RegisterRequest của backend, nên phần lớn lỗi được bắt trước khi gửi request. */
 function validate(form) {
   const errors = {};
   if (!form.fullName.trim()) errors.fullName = 'Họ tên không được để trống';
@@ -35,8 +35,8 @@ function validate(form) {
 }
 
 /**
- * Step 1: details -> POST /auth/register (creates a PENDING account and e-mails a code, no token).
- * Step 2: 6-digit code -> POST /auth/verify-register (activates the account and returns the token).
+ * Bước 1: thông tin -> POST /auth/register (tạo tài khoản PENDING và gửi mã qua email, không có token).
+ * Bước 2: mã 6 chữ số -> POST /auth/verify-register (kích hoạt tài khoản và trả token).
  */
 export default function Register() {
   const { loginSuccess } = useAuth();
@@ -44,10 +44,10 @@ export default function Register() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState('');
-  const [pendingEmail, setPendingEmail] = useState(false); // e-mail already registered but not verified
+  const [pendingEmail, setPendingEmail] = useState(false); // email đã đăng ký nhưng chưa xác minh
   const [submitting, setSubmitting] = useState(false);
   const [step, setStep] = useState('form'); // 'form' | 'verify'
-  const [justSent, setJustSent] = useState(false); // true when a code was sent a moment ago (-> resend cooldown)
+  const [justSent, setJustSent] = useState(false); // true khi vừa gửi mã cách đây ít lâu (-> thời gian chờ gửi lại)
 
   const update = (name) => (event) => {
     setForm((f) => ({ ...f, [name]: event.target.value }));
@@ -78,7 +78,7 @@ export default function Register() {
     } catch (e) {
       const data = e.response?.data;
       if (e.response?.status === 400 && data?.errors && Object.keys(data.errors).length > 0) {
-        setFieldErrors(data.errors); // field-level messages from the backend validation
+        setFieldErrors(data.errors); // thông báo theo từng trường từ validate của backend
       }
       if (e.response?.status === 409 && data?.message?.includes(PENDING_VERIFY)) {
         setPendingEmail(true);

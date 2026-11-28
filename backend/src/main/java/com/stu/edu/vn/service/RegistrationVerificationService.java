@@ -20,10 +20,10 @@ import static com.stu.edu.vn.service.PasswordResetService.OTP_VALID_MINUTES;
 import static com.stu.edu.vn.service.PasswordResetService.RESEND_COOLDOWN;
 
 /**
- * E-mail verification of a new account (status PENDING -> ACTIVE) with a 6-digit code.
- * Same safety rules as the password reset: 5-minute code, only a SHA-256 hash is stored (users.otp_register),
- * 5 wrong guesses destroy the code, at most one e-mail per minute.
- * The hash uses a "register:" salt prefix, so a password-reset code can never be used here (and vice versa).
+ * Xác minh email của tài khoản mới (trạng thái PENDING -> ACTIVE) bằng mã 6 chữ số.
+ * Cùng quy tắc an toàn với đặt lại mật khẩu: mã 5 phút, chỉ lưu mã băm SHA-256 (users.otp_register),
+ * đoán sai 5 lần thì hủy mã, tối đa một email mỗi phút.
+ * Mã băm dùng tiền tố salt "register:", nên mã đặt lại mật khẩu không thể dùng ở đây (và ngược lại).
  */
 @Service
 @RequiredArgsConstructor
@@ -34,7 +34,7 @@ public class RegistrationVerificationService {
     private final UserRepository userRepository;
     private final EmailService emailService;
 
-    /** Generates a fresh code for the user, stores its hash and e-mails the code. Joins the caller's transaction. */
+    /** Sinh mã mới cho người dùng, lưu mã băm và gửi email. Tham gia vào giao dịch của nơi gọi. */
     @Transactional
     public void issueOtp(User user) {
 
@@ -47,10 +47,10 @@ public class RegistrationVerificationService {
     }
 
     /**
-     * Sends a new code to an account that is still PENDING, at most once per 60 seconds.
-     * Unknown or already-active e-mails are ignored silently (the caller answers 200 either way).
+     * Gửi mã mới cho tài khoản còn PENDING, tối đa một lần mỗi 60 giây.
+     * Email lạ hoặc đã ACTIVE bị bỏ qua im lặng (nơi gọi trả 200 trong cả hai trường hợp).
      *
-     * @throws TooManyRequestsException (429) when asked again inside the cool-down
+     * @throws TooManyRequestsException (429) khi bị hỏi lại trong thời gian chờ
      */
     @Transactional
     public void resendOtp(String rawEmail) {
@@ -74,10 +74,10 @@ public class RegistrationVerificationService {
     }
 
     /**
-     * Checks the code and activates the account. Every failure gives the same message.
-     * noRollbackFor: the wrong-guess counter / destroyed code must be saved even though we throw.
+     * Kiểm tra mã và kích hoạt tài khoản. Mọi lỗi đều trả cùng một thông báo.
+     * noRollbackFor: bộ đếm đoán sai / việc hủy mã phải được lưu dù ta ném lỗi.
      *
-     * @return the now ACTIVE user (role loaded)
+     * @return user đã ACTIVE (đã nạp role)
      */
     @Transactional(noRollbackFor = BadRequestException.class)
     public User verifyAndActivate(String rawEmail, String otp) {
@@ -91,7 +91,7 @@ public class RegistrationVerificationService {
                 || user.getOtpRegisterExpires().isBefore(now)
                 || user.getOtpRegisterAttempts() >= MAX_ATTEMPTS) {
             if (user.getStatus() == UserStatus.PENDING) {
-                clearOtp(user);          // expired / exhausted code: only "resend" can help now
+                clearOtp(user);          // mã hết hạn / hết lượt thử: chỉ còn cách "gửi lại"
             }
             throw new BadRequestException(INVALID_OTP);
         }

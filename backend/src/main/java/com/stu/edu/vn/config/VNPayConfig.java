@@ -15,14 +15,14 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * VNPay settings + the signing rules of the VNPay 2.1.0 API:
+ * Cấu hình VNPay + quy tắc ký của API VNPay 2.1.0:
  * <ol>
- *   <li>take every vnp_* field with a non-empty value, sorted by field name (A-Z);</li>
- *   <li>build {@code name=urlencode(value)} joined with {@code &} (US-ASCII percent-encoding);</li>
- *   <li>vnp_SecureHash = HMAC-SHA512(hashSecret, thatString) as lower-case hex;</li>
- *   <li>vnp_SecureHash / vnp_SecureHashType are never part of the signed string.</li>
+ *   <li>lấy mọi trường vnp_* có giá trị không rỗng, sắp xếp theo tên trường (A-Z);</li>
+ *   <li>dựng {@code name=urlencode(value)} nối bằng {@code &} (mã hóa phần trăm US-ASCII);</li>
+ *   <li>vnp_SecureHash = HMAC-SHA512(hashSecret, chuỗi đó) dạng hex chữ thường;</li>
+ *   <li>vnp_SecureHash / vnp_SecureHashType không bao giờ nằm trong chuỗi được ký.</li>
  * </ol>
- * The same routine signs the payment URL we send and verifies the callback VNPay sends back.
+ * Cùng một thuật toán dùng để ký URL thanh toán gửi đi và để kiểm tra callback VNPay gửi về.
  */
 @Component
 public class VNPayConfig {
@@ -64,7 +64,7 @@ public class VNPayConfig {
         return frontendResultUrl;
     }
 
-    /** 503 when the merchant code / secret are missing, so the rest of the app still starts without VNPay. */
+    /** Trả 503 khi thiếu mã merchant / khóa bí mật, để phần còn lại của ứng dụng vẫn khởi động được khi chưa có VNPay. */
     public void requireConfigured() {
         if (tmnCode.isEmpty() || hashSecret.isEmpty()) {
             throw new ServiceUnavailableException(
@@ -72,9 +72,9 @@ public class VNPayConfig {
         }
     }
 
-    // ------------------------------------------------------------------ signing
+    // ------------------------------------------------------------------ ký
 
-    /** Steps 1-2 above: sorted, URL-encoded {@code a=b&c=d} string used both for hashing and for the URL. */
+    /** Bước 1-2 ở trên: chuỗi {@code a=b&c=d} đã sắp xếp và mã hóa URL, dùng cho cả việc băm lẫn URL. */
     public static String buildQuery(Map<String, String> params) {
         Map<String, String> sorted = new TreeMap<>(params);
         StringBuilder sb = new StringBuilder();
@@ -93,7 +93,7 @@ public class VNPayConfig {
         return sb.toString();
     }
 
-    /** Step 3 above. */
+    /** Bước 3 ở trên. */
     public static String hmacSha512(String secret, String data) {
         try {
             Mac mac = Mac.getInstance("HmacSHA512");
@@ -109,12 +109,12 @@ public class VNPayConfig {
         }
     }
 
-    /** Signature for the given vnp_* fields (hash fields are ignored if present). */
+    /** Chữ ký cho các trường vnp_* đã cho (các trường hash bị bỏ qua nếu có). */
     public String sign(Map<String, String> params) {
         return hmacSha512(hashSecret, buildQuery(withoutHashFields(params)));
     }
 
-    /** Full payment URL: base url + signed query + vnp_SecureHash. */
+    /** URL thanh toán đầy đủ: URL gốc + chuỗi truy vấn đã ký + vnp_SecureHash. */
     public String buildPaymentUrl(Map<String, String> params) {
         Map<String, String> clean = withoutHashFields(params);
         String query = buildQuery(clean);
@@ -122,8 +122,8 @@ public class VNPayConfig {
     }
 
     /**
-     * Checks the vnp_SecureHash of a callback. Only vnp_* fields take part (anything else on the URL is ignored);
-     * the comparison is constant-time.
+     * Kiểm tra vnp_SecureHash của callback. Chỉ các trường vnp_* được tính (mọi thứ khác trên URL đều bị bỏ qua);
+     * phép so sánh có thời gian không đổi (constant-time).
      */
     public boolean verify(Map<String, String> callbackParams) {
         String received = callbackParams.get(SECURE_HASH);

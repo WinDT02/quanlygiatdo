@@ -19,7 +19,7 @@ public interface PromotionRepository extends JpaRepository<Promotion, Long> {
 
     boolean existsByCodeAndIdNot(String code, Long id);
 
-    /** Promotions a customer can use right now: switched on and inside the date range. Ending soonest first. */
+    /** Khuyến mãi khách dùng được ngay lúc này: đang bật và nằm trong khoảng ngày hiệu lực. Sắp hết hạn xếp trước. */
     @Query("""
             select p from Promotion p
             where p.active = true and p.startDate <= :now and p.endDate >= :now
@@ -27,6 +27,6 @@ public interface PromotionRepository extends JpaRepository<Promotion, Long> {
             """)
     List<Promotion> findUsableAt(@Param("now") LocalDateTime now);
 
-    /** Admin view: everything, newest first. */
+    /** Góc nhìn của admin: tất cả, mới nhất trước. */
     List<Promotion> findAllByOrderByIdDesc();
 }

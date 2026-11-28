@@ -13,7 +13,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class EmailService {
 
-    private final ObjectProvider<JavaMailSender> mailSender;   // absent until spring.mail.host is configured
+    private final ObjectProvider<JavaMailSender> mailSender;   // chưa có cho đến khi cấu hình spring.mail.host
     private final String from;
 
     public EmailService(ObjectProvider<JavaMailSender> mailSender,
@@ -22,7 +22,7 @@ public class EmailService {
         this.from = from;
     }
 
-    /** Sends the e-mail verification code of a new registration (same rules as the reset code below). */
+    /** Gửi email mã xác minh của một lần đăng ký mới (cùng quy tắc với mã đặt lại mật khẩu bên dưới). */
     @Async
     public void sendRegisterOtp(String to, String fullName, String otp, int validMinutes) {
         send(to, "Mã OTP xác thực tài khoản - Tiệm giặt sấy", """
@@ -36,8 +36,8 @@ public class EmailService {
     }
 
     /**
-     * Sends the password-reset code. Runs on another thread; a failure is only logged, because the API
-     * answers the same way whether or not the address exists.
+     * Gửi mã đặt lại mật khẩu. Chạy ở luồng khác; lỗi chỉ được ghi log, vì API
+     * trả lời giống nhau dù địa chỉ có tồn tại hay không.
      */
     @Async
     public void sendPasswordResetOtp(String to, String fullName, String otp, int validMinutes) {

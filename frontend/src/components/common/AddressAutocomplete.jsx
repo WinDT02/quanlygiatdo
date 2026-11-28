@@ -6,11 +6,11 @@ import { hasGooglePlaces, newSessionToken, searchAddresses } from '../../utils/a
 const MIN_CHARS = 3;
 
 /**
- * Address input with Google-Maps-style suggestions: type "184 cao lo" and a list of real addresses drops down.
- * Arrow keys + Enter / click choose one, Esc closes the list. The text stays editable, so an address that is not
- * in the list can still be typed by hand.
+ * Ô nhập địa chỉ có gợi ý kiểu Google Maps: gõ "184 cao lo" thì một danh sách địa chỉ thật sẽ xổ xuống.
+ * Phím mũi tên + Enter / bấm chuột để chọn, Esc để đóng danh sách. Chữ vẫn sửa được, nên địa chỉ không có
+ * trong danh sách vẫn có thể tự gõ tay.
  *
- * Controlled like a normal input, but `onChange` receives the STRING (not the event).
+ * Điều khiển như input thường, nhưng `onChange` nhận CHUỖI (không phải event).
  */
 export default function AddressAutocomplete({
   label,
@@ -36,7 +36,7 @@ export default function AddressAutocomplete({
   const [searched, setSearched] = useState('');
 
   const wrapperRef = useRef(null);
-  const typedRef = useRef(false); // only search for text the user typed, not for text we set ourselves (selection / prefill)
+  const typedRef = useRef(false); // chỉ tìm kiếm với chữ người dùng gõ, không tìm với chữ ta tự đặt (chọn gợi ý / điền sẵn)
   const sessionRef = useRef(newSessionToken());
 
   const query = (value ?? '').trim();
@@ -61,7 +61,7 @@ export default function AddressAutocomplete({
       .catch((err) => {
         if (err.name === 'AbortError') return;
         setItems([]);
-        setFailed(true); // the box keeps working as a plain input when the lookup service is unreachable
+        setFailed(true); // khi dịch vụ tra cứu không kết nối được thì ô vẫn hoạt động như input thường
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -78,12 +78,12 @@ export default function AddressAutocomplete({
   }, []);
 
   const choose = (item) => {
-    typedRef.current = false; // the next change of `value` is ours, do not search again
+    typedRef.current = false; // lần đổi `value` kế tiếp là do ta đặt, đừng tìm kiếm lại
     onChange(item.text);
     setItems([]);
     setOpen(false);
     setActive(-1);
-    sessionRef.current = newSessionToken(); // a finished pick ends the Google billing session
+    sessionRef.current = newSessionToken(); // chọn xong một địa chỉ thì kết thúc phiên tính phí của Google
   };
 
   const onKeyDown = (e) => {
@@ -102,7 +102,7 @@ export default function AddressAutocomplete({
       e.preventDefault();
       setActive((i) => (i <= 0 ? items.length - 1 : i - 1));
     } else if (e.key === 'Enter' && active >= 0) {
-      e.preventDefault(); // choose the suggestion instead of submitting the form
+      e.preventDefault(); // chọn gợi ý thay vì gửi form
       choose(items[active]);
     }
   };
@@ -122,7 +122,7 @@ export default function AddressAutocomplete({
         <input
           id={id}
           type="text"
-          autoComplete="off" // the browser's own address autofill would cover our list
+          autoComplete="off" // tự điền địa chỉ của trình duyệt sẽ che mất danh sách của ta
           role="combobox"
           aria-expanded={showList}
           aria-controls={listId}
@@ -158,7 +158,7 @@ export default function AddressAutocomplete({
                 role="option"
                 aria-selected={i === active}
                 onMouseDown={(e) => {
-                  e.preventDefault(); // keep focus in the input so the list does not close before the click lands
+                  e.preventDefault(); // giữ focus ở ô nhập để danh sách không đóng trước khi cú bấm chuột kịp được ghi nhận
                   choose(item);
                 }}
                 onMouseEnter={() => setActive(i)}

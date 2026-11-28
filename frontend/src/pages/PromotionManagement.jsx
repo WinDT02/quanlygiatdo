@@ -7,7 +7,7 @@ import { Alert, useToast } from '../components/common/Toast';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import PromotionFormModal from '../components/admin/PromotionFormModal';
 
-/** Display status, derived from the admin switch + the date range. */
+/** Trạng thái hiển thị, suy ra từ công tắc của admin + khoảng ngày. */
 export function promotionState(p, now = new Date()) {
   if (!p.active) return 'OFF';
   if (new Date(p.endDate) < now) return 'EXPIRED';
@@ -45,7 +45,7 @@ export default function PromotionManagement() {
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('ALL');
   const [search, setSearch] = useState('');
-  const [formTarget, setFormTarget] = useState(undefined); // undefined = closed, null = new, object = edit
+  const [formTarget, setFormTarget] = useState(undefined); // undefined = đóng, null = tạo mới, object = sửa
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
@@ -74,7 +74,7 @@ export default function PromotionManagement() {
     });
   }, [items, filter, search]);
 
-  // PUT takes the whole promotion, so the toggle re-sends the current values with the opposite `active`
+  // PUT nhận cả khuyến mãi, nên nút bật/tắt gửi lại các giá trị hiện tại với `active` ngược lại
   const toggle = async (p) => {
     setBusyId(p.id);
     try {

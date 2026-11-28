@@ -39,13 +39,13 @@ public class AuthController {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
     }
 
-    /** Step 2 of registration: correct code -> account ACTIVE + access token (same response as /login). */
+    /** Bước 2 của đăng ký: mã đúng -> tài khoản ACTIVE + access token (cùng phản hồi với /login). */
     @PostMapping("/verify-register")
     public ResponseEntity<AuthResponse> verifyRegister(@Valid @RequestBody VerifyRegisterRequest request) {
         return ResponseEntity.ok(authService.verifyRegister(request));
     }
 
-    /** New code for an account still waiting for verification; 429 if asked again within 60 seconds. */
+    /** Mã mới cho tài khoản còn chờ xác minh; trả 429 nếu hỏi lại trong 60 giây. */
     @PostMapping("/resend-register-otp")
     public MessageResponse resendRegisterOtp(@Valid @RequestBody ResendRegisterOtpRequest request) {
         registrationVerificationService.resendOtp(request.email());
@@ -57,13 +57,13 @@ public class AuthController {
         return ResponseEntity.ok(authService.login(request));
     }
 
-    /** Body: { "idToken": "<credential from Google Identity Services>" } -> same response as /login. */
+    /** Body: { "idToken": "<credential từ Google Identity Services>" } -> cùng phản hồi với /login. */
     @PostMapping("/google")
     public ResponseEntity<AuthResponse> google(@Valid @RequestBody GoogleLoginRequest request) {
         return ResponseEntity.ok(authService.loginWithGoogle(request));
     }
 
-    /** Always answers 200 with the same text, whether or not the e-mail exists (no account enumeration). */
+    /** Luôn trả 200 với cùng một nội dung, dù email có tồn tại hay không (không lộ tài khoản). */
     @PostMapping("/forgot-password")
     public MessageResponse forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
         passwordResetService.requestReset(request);

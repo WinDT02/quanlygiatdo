@@ -1,6 +1,6 @@
 package com.stu.edu.vn.dto;
 
-/** Safe view of a user: never contains the password hash, OTPs or tokens. */
+/** Thông tin người dùng an toàn: không bao giờ chứa mã băm mật khẩu, OTP hay token. */
 public record UserResponse(
         Long id,
         String fullName,

@@ -1,6 +1,6 @@
 package com.stu.edu.vn.exception;
 
-/** HTTP 429 - the client is asking too often (e.g. resending an OTP within the cool-down). */
+/** HTTP 429 - client gọi quá thường xuyên (ví dụ gửi lại OTP trong thời gian chờ). */
 public class TooManyRequestsException extends RuntimeException {
     public TooManyRequestsException(String message) {
         super(message);
