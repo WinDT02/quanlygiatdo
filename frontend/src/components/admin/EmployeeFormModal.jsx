@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Lock, Mail, MapPin, Phone, User } from 'lucide-react';
-import { createEmployee } from '../../api/adminApi';
+import { KeyRound, Lock, Mail, MapPin, Phone, User } from 'lucide-react';
+import { createEmployee, updateEmployee } from '../../api/adminApi';
 import { getErrorMessage } from '../../api/axiosClient';
 import Modal from '../common/Modal';
 import { Alert } from '../common/Toast';
@@ -8,39 +8,59 @@ import Field from '../auth/Field';
 import AddressAutocomplete from '../common/AddressAutocomplete';
 import SubmitButton from '../auth/SubmitButton';
 
-/** Tạo tài khoản đăng nhập với vai trò EMPLOYEE. Để trống mật khẩu thì server tự sinh một mật khẩu. */
-export default function EmployeeFormModal({ onClose, onCreated }) {
-  const [form, setForm] = useState({ fullName: '', email: '', phone: '', address: '', password: '' });
+/**
+ * Popup thêm hoặc sửa nhân viên.
+ *  - employee = null  -> thêm mới: tạo tài khoản EMPLOYEE (để trống mật khẩu thì server tự sinh một mật khẩu).
+ *  - employee = {...} -> sửa: họ tên, số điện thoại, địa chỉ; email đăng nhập không đổi được.
+ *                        Tick "Đặt lại mật khẩu" thì server tạo mật khẩu tạm mới và trả về một lần.
+ * `onSaved(result, mode)` nhận { employee, temporaryPassword } từ server, mode = 'create' | 'edit'.
+ */
+export default function EmployeeFormModal({ employee = null, onClose, onSaved }) {
+  const editing = Boolean(employee);
+  const [form, setForm] = useState({
+    fullName: employee?.fullName ?? '',
+    email: employee?.email ?? '',
+    phone: employee?.phone ?? '',
+    address: employee?.address ?? '',
+    password: '',
+    resetPassword: false,
+  });
   const [errors, setErrors] = useState({});
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
   const set = (name) => (event) => {
-    setForm((f) => ({ ...f, [name]: event.target.value }));
+    const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
+    setForm((f) => ({ ...f, [name]: value }));
     setErrors((e) => ({ ...e, [name]: undefined }));
+  };
+
+  const validate = () => {
+    const next = {};
+    if (!form.fullName.trim()) next.fullName = 'Họ tên không được để trống';
+    if (!editing && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) next.email = 'Email không hợp lệ';
+    if (form.phone.trim() && !/^[0-9+\-\s]{8,20}$/.test(form.phone.trim())) next.phone = 'Số điện thoại không hợp lệ';
+    if (!editing && form.password && (form.password.length < 8 || form.password.length > 72)) next.password = 'Mật khẩu phải từ 8 đến 72 ký tự';
+    setErrors(next);
+    return Object.keys(next).length === 0;
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError('');
-    const next = {};
-    if (!form.fullName.trim()) next.fullName = 'Họ tên không được để trống';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) next.email = 'Email không hợp lệ';
-    if (form.phone.trim() && !/^[0-9+\-\s]{8,20}$/.test(form.phone.trim())) next.phone = 'Số điện thoại không hợp lệ';
-    if (form.password && (form.password.length < 6 || form.password.length > 72)) next.password = 'Mật khẩu phải từ 6 đến 72 ký tự';
-    setErrors(next);
-    if (Object.keys(next).length > 0) return;
+    if (!validate()) return;
 
     setSaving(true);
     try {
-      const result = await createEmployee({
+      const common = {
         fullName: form.fullName.trim(),
-        email: form.email.trim(),
-        password: form.password || null,
         phone: form.phone.trim() || null,
         address: form.address.trim() || null,
-      });
-      onCreated(result);
+      };
+      const result = editing
+        ? await updateEmployee(employee.id, { ...common, resetPassword: form.resetPassword })
+        : await createEmployee({ ...common, email: form.email.trim(), password: form.password || null });
+      onSaved(result, editing ? 'edit' : 'create');
     } catch (e) {
       const fieldErrors = e.response?.data?.errors;
       if (e.response?.status === 400 && fieldErrors) setErrors(fieldErrors);
@@ -52,17 +72,34 @@ export default function EmployeeFormModal({ onClose, onCreated }) {
   };
 
   return (
-    <Modal title="Thêm nhân viên" onClose={onClose} closeDisabled={saving}>
+    <Modal title={editing ? `Sửa nhân viên: ${employee.fullName}` : 'Thêm nhân viên'} onClose={onClose} closeDisabled={saving}>
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {error && <Alert variant="error">{error}</Alert>}
         <Field label="Họ và tên" icon={User} value={form.fullName} onChange={set('fullName')} error={errors.fullName} placeholder="Nguyễn Văn A" />
-        <Field label="Email đăng nhập" icon={Mail} type="email" value={form.email} onChange={set('email')} error={errors.email} placeholder="nhanvien@example.com" />
+        {editing ? (
+          <div>
+            <p className="text-sm font-medium text-gray-700">Email đăng nhập</p>
+            <p className="mt-1 flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2.5 text-sm text-gray-600"><Mail className="h-4 w-4 text-gray-400" /> {employee.email}</p>
+          </div>
+        ) : (
+          <Field label="Email đăng nhập" icon={Mail} type="email" value={form.email} onChange={set('email')} error={errors.email} placeholder="nhanvien@example.com" />
+        )}
         <Field label="Số điện thoại (không bắt buộc)" icon={Phone} type="tel" value={form.phone} onChange={set('phone')} error={errors.phone} />
         <AddressAutocomplete label="Địa chỉ (không bắt buộc)" icon={MapPin} value={form.address} onChange={(v) => setForm((f) => ({ ...f, address: v }))} error={errors.address} />
-        <Field label="Mật khẩu (không bắt buộc)" icon={Lock} type="password" autoComplete="new-password" value={form.password} onChange={set('password')} error={errors.password} hint="Để trống để hệ thống tự tạo mật khẩu ngẫu nhiên và hiển thị một lần." />
+        {editing ? (
+          <label className="flex items-start gap-3 rounded-lg border border-gray-200 p-3 text-sm">
+            <input type="checkbox" checked={form.resetPassword} onChange={set('resetPassword')} className="mt-0.5 h-4 w-4 rounded border-gray-300" />
+            <span>
+              <span className="flex items-center gap-1.5 font-medium text-gray-900"><KeyRound className="h-4 w-4 text-amber-600" /> Đặt lại mật khẩu</span>
+              <span className="block text-xs text-gray-500">Tạo mật khẩu tạm mới cho nhân viên (dùng khi nhân viên quên mật khẩu). Mật khẩu chỉ hiện một lần.</span>
+            </span>
+          </label>
+        ) : (
+          <Field label="Mật khẩu (không bắt buộc)" icon={Lock} type="password" autoComplete="new-password" value={form.password} onChange={set('password')} error={errors.password} hint="Để trống để hệ thống tự tạo mật khẩu ngẫu nhiên và hiển thị một lần." />
+        )}
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} disabled={saving} className="rounded-lg px-4 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-100">Hủy</button>
-          <div className="w-40"><SubmitButton loading={saving}>Tạo tài khoản</SubmitButton></div>
+          <div className="w-40"><SubmitButton loading={saving}>{editing ? 'Lưu thay đổi' : 'Tạo tài khoản'}</SubmitButton></div>
         </div>
       </form>
     </Modal>

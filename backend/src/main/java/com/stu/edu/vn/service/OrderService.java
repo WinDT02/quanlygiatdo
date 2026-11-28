@@ -2,6 +2,8 @@ package com.stu.edu.vn.service;
 
 import com.stu.edu.vn.dto.AssignEmployeeRequest;
 import com.stu.edu.vn.dto.CreateOrderRequest;
+import com.stu.edu.vn.dto.CreateWalkInOrderRequest;
+import com.stu.edu.vn.dto.WalkInCustomers;
 import com.stu.edu.vn.dto.OrderResponse;
 import com.stu.edu.vn.dto.PageResponse;
 import com.stu.edu.vn.dto.UpdateOrderStatusRequest;
@@ -12,11 +14,18 @@ import com.stu.edu.vn.entity.LaundryService;
 import com.stu.edu.vn.entity.Order;
 import com.stu.edu.vn.entity.OrderItem;
 import com.stu.edu.vn.entity.Promotion;
+import com.stu.edu.vn.entity.Role;
+import com.stu.edu.vn.entity.User;
+import com.stu.edu.vn.entity.enums.AuthProvider;
+import com.stu.edu.vn.entity.enums.RoleName;
 import com.stu.edu.vn.entity.enums.DeliveryMethod;
 import com.stu.edu.vn.entity.enums.OrderStatus;
 import com.stu.edu.vn.entity.enums.ServiceStatus;
 import com.stu.edu.vn.entity.enums.UserStatus;
 import com.stu.edu.vn.entity.enums.OrderPaymentStatus;
+import com.stu.edu.vn.entity.enums.PaymentPurpose;
+import com.stu.edu.vn.entity.enums.PaymentStatus;
+import com.stu.edu.vn.entity.enums.SurchargeMethod;
 import com.stu.edu.vn.exception.BadRequestException;
 import com.stu.edu.vn.exception.ConflictException;
 import com.stu.edu.vn.exception.ResourceNotFoundException;
@@ -24,6 +33,9 @@ import com.stu.edu.vn.repository.CustomerRepository;
 import com.stu.edu.vn.repository.EmployeeRepository;
 import com.stu.edu.vn.repository.LaundryServiceRepository;
 import com.stu.edu.vn.repository.OrderRepository;
+import com.stu.edu.vn.repository.RoleRepository;
+import com.stu.edu.vn.repository.UserRepository;
+import com.stu.edu.vn.repository.PaymentRepository;
 import com.stu.edu.vn.security.UserPrincipal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -53,6 +65,10 @@ public class OrderService {
     private final EmployeeRepository employeeRepository;
     private final LaundryServiceRepository serviceRepository;
     private final PromotionService promotionService;
+    private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
+    private final EmailService emailService;
+    private final PaymentRepository paymentRepository;
 
     /** Phí vận chuyển tính khi tiệm đến lấy đồ tại địa chỉ của khách. */
     @Value("${app.order.shipping-fee:15000}")
@@ -78,18 +94,7 @@ public class OrderService {
                 .orElseThrow(() -> new BadRequestException(
                         "Tài khoản này không có hồ sơ khách hàng nên không thể đặt đơn"));
 
-        // 1. gộp các dịch vụ trùng (cùng serviceId gửi hai lần -> một dòng với số lượng cộng dồn)
-        Map<Long, Integer> quantityByService = new LinkedHashMap<>();
-        for (CreateOrderRequest.Item item : request.items()) {
-            quantityByService.merge(item.serviceId(), item.quantity(), Integer::sum);
-        }
-
-        // 2. nạp dịch vụ thật (và giá thật) từ database
-        Map<Long, LaundryService> servicesById = serviceRepository.findAllById(quantityByService.keySet())
-                .stream()
-                .collect(Collectors.toMap(LaundryService::getId, Function.identity()));
-
-        // 3. giao nhận
+        // 1. giao nhận
         String address;
         BigDecimal shippingFee;
         if (request.deliveryMethod() == DeliveryMethod.PICKUP) {
@@ -113,7 +118,94 @@ public class OrderService {
                 .shippingFee(shippingFee)
                 .build();
 
-        // 4. các dòng đơn: unitPrice = service.price lấy từ DB
+        // 2. các dòng đơn: unitPrice = service.price lấy từ DB
+        BigDecimal subtotal = addItems(order, request.items());
+
+        // 3. khuyến mãi (không bắt buộc): cùng quy tắc với POST /api/promotions/check, phí ship không bao giờ được giảm
+        BigDecimal discount = BigDecimal.ZERO;
+        if (request.promotionCode() != null && !request.promotionCode().isBlank()) {
+            Promotion promotion = promotionService.getUsableByCode(request.promotionCode());
+            discount = promotionService.calculateDiscount(promotion, subtotal);
+            order.setPromotion(promotion);
+        }
+
+        // 4. tổng tiền
+        order.setSubtotalAmount(subtotal);
+        order.setDiscountAmount(discount);
+        order.setTotalAmount(subtotal.subtract(discount).add(shippingFee));
+
+        return OrderResponse.from(orderRepository.save(order));
+    }
+
+    /**
+     * ADMIN / EMPLOYEE tạo đơn tại quầy cho khách mang đồ tới tiệm (không cần khách có tài khoản).
+     * <ul>
+     *   <li>tìm khách theo số điện thoại: khách đã đăng ký thì đơn hiện luôn trong tài khoản của họ;</li>
+     *   <li>chưa có thì tạo hồ sơ khách vãng lai (email giả, không mật khẩu, không đăng nhập được);</li>
+     *   <li>đơn bắt đầu ở PROCESSING (đã nhận đồ), người tạo là nhân viên phụ trách, không phí ship, không mã giảm;</li>
+     *   <li>{@code paidNow = true}: khách trả tiền mặt ngay -> PAID.</li>
+     * </ul>
+     */
+    @Transactional
+    public OrderResponse createWalkIn(UserPrincipal principal, CreateWalkInOrderRequest request) {
+        String phone = request.phone().trim();
+        Customer customer = customerRepository.findFirstByPhoneOrderByIdAsc(phone)
+                .orElseGet(() -> createWalkInCustomer(request.customerName().trim(), phone));
+
+        Order order = Order.builder()
+                .customer(customer)
+                .address(storeAddress)
+                .note(blankToNull(request.note()))
+                .deliveryMethod(DeliveryMethod.DROP_OFF)
+                .status(OrderStatus.PROCESSING)
+                .pickupAt(LocalDateTime.now())
+                .shippingFee(BigDecimal.ZERO)
+                .build();
+        employeeRepository.findByUserId(principal.getId()).ifPresent(order::setEmployee);
+
+        BigDecimal subtotal = addItems(order, request.items());
+        order.setSubtotalAmount(subtotal);
+        order.setDiscountAmount(BigDecimal.ZERO);
+        order.setTotalAmount(subtotal);
+        if (Boolean.TRUE.equals(request.paidNow())) {
+            recordCashPayment(order);
+        }
+        return OrderResponse.from(orderRepository.save(order));
+    }
+
+    /** Hồ sơ khách vãng lai: tài khoản CUSTOMER không mật khẩu, email giả theo số điện thoại. */
+    private Customer createWalkInCustomer(String fullName, String phone) {
+        String email = WalkInCustomers.emailFor(phone);
+        User user = userRepository.findByEmail(email).orElseGet(() -> {
+            Role customerRole = roleRepository.findByName(RoleName.CUSTOMER)
+                    .orElseThrow(() -> new IllegalStateException("Role CUSTOMER chưa có trong bảng roles"));
+            return userRepository.save(User.builder()
+                    .fullName(fullName)
+                    .email(email)
+                    .passwordHash(null)                 // không có mật khẩu -> không đăng nhập được
+                    .authProvider(AuthProvider.LOCAL)
+                    .role(customerRole)
+                    .status(UserStatus.ACTIVE)
+                    .verified(false)
+                    .build());
+        });
+        return customerRepository.findByUserId(user.getId())
+                .orElseGet(() -> customerRepository.save(Customer.builder().user(user).phone(phone).build()));
+    }
+
+    /**
+     * Thêm các dòng đơn vào {@code order} và trả về tạm tính. Dịch vụ trùng được gộp số lượng,
+     * đơn giá luôn đọc từ database (không bao giờ từ client), dịch vụ đã ngừng thì từ chối.
+     */
+    private BigDecimal addItems(Order order, List<CreateOrderRequest.Item> items) {
+        Map<Long, Integer> quantityByService = new LinkedHashMap<>();
+        for (CreateOrderRequest.Item item : items) {
+            quantityByService.merge(item.serviceId(), item.quantity(), Integer::sum);
+        }
+        Map<Long, LaundryService> servicesById = serviceRepository.findAllById(quantityByService.keySet())
+                .stream()
+                .collect(Collectors.toMap(LaundryService::getId, Function.identity()));
+
         BigDecimal subtotal = BigDecimal.ZERO;
         for (Map.Entry<Long, Integer> entry : quantityByService.entrySet()) {
             LaundryService service = servicesById.get(entry.getKey());
@@ -131,21 +223,7 @@ public class OrderService {
             order.addItem(item);
             subtotal = subtotal.add(item.getLineTotal());
         }
-
-        // 5. khuyến mãi (không bắt buộc): cùng quy tắc với POST /api/promotions/check, phí ship không bao giờ được giảm
-        BigDecimal discount = BigDecimal.ZERO;
-        if (request.promotionCode() != null && !request.promotionCode().isBlank()) {
-            Promotion promotion = promotionService.getUsableByCode(request.promotionCode());
-            discount = promotionService.calculateDiscount(promotion, subtotal);
-            order.setPromotion(promotion);
-        }
-
-        // 6. tổng tiền
-        order.setSubtotalAmount(subtotal);
-        order.setDiscountAmount(discount);
-        order.setTotalAmount(subtotal.subtract(discount).add(shippingFee));
-
-        return OrderResponse.from(orderRepository.save(order));
+        return subtotal;
     }
 
     // -------------------------------------------------------------------- đọc
@@ -193,7 +271,66 @@ public class OrderService {
         if (order.getEmployee() == null) {
             employeeRepository.findByUserId(principal.getId()).ifPresent(order::setEmployee);
         }
+        notifyCustomer(order, "Đơn hàng của bạn đã chuyển sang trạng thái: " + statusLabel(next) + ".");
         return OrderResponse.from(order);
+    }
+
+    /**
+     * ADMIN / EMPLOYEE xác nhận đã hoàn tiền cho đơn đã thanh toán rồi bị hủy.
+     * Nhãn "Chờ hoàn tiền" đổi thành "Đã hoàn tiền" và khách nhận email báo.
+     */
+    @Transactional
+    public OrderResponse markRefunded(UserPrincipal principal, Long id) {
+        Order order = orderRepository.findDetailedByIdAndDeletedFalse(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
+        BigDecimal refundable = refundableAmount(order);
+        if (order.getStatus() != OrderStatus.CANCELLED || refundable.signum() <= 0) {
+            throw new BadRequestException("Chỉ hoàn tiền cho đơn đã bị hủy mà khách đã trả tiền");
+        }
+        if (order.getRefundedAt() != null) {
+            throw new ConflictException("Đơn này đã được hoàn tiền");
+        }
+        order.setRefundedAt(LocalDateTime.now());
+        if (order.getEmployee() == null) {
+            employeeRepository.findByUserId(principal.getId()).ifPresent(order::setEmployee);
+        }
+        notifyCustomer(order, "Tiệm đã hoàn lại " + formatVnd(refundable) + " cho đơn hàng đã hủy của bạn.");
+        return OrderResponse.from(order);
+    }
+
+    /** Số tiền khách đã trả cho đơn: tiền đơn (nếu đã thanh toán) + tiền phụ thu (nếu đã thu, tiền mặt hay VNPay). */
+    private static BigDecimal refundableAmount(Order order) {
+        BigDecimal amount = BigDecimal.ZERO;
+        if (order.getPaymentStatus() == OrderPaymentStatus.PAID) {
+            amount = amount.add(order.getTotalAmount());
+        }
+        if (order.getSurchargePaidAt() != null) {
+            amount = amount.add(order.getSurchargeAmount());
+        }
+        return amount;
+    }
+
+    /** Gửi email báo khách (chạy nền). Bỏ qua khách vãng lai vì họ không có email thật. */
+    private void notifyCustomer(Order order, String message) {
+        User user = order.getCustomer().getUser();
+        if (WalkInCustomers.isWalkInEmail(user.getEmail())) {
+            return;
+        }
+        emailService.sendOrderUpdate(user.getEmail(), user.getFullName(), order.getId(), message);
+    }
+
+    private static String statusLabel(OrderStatus status) {
+        return switch (status) {
+            case PENDING -> "Chờ xác nhận";
+            case PROCESSING -> "Đang xử lý";
+            case WASHING -> "Đang giặt";
+            case COMPLETED -> "Hoàn thành, mời bạn nhận đồ";
+            case CANCELLED -> "Đã hủy";
+        };
+    }
+
+    private static String formatVnd(BigDecimal amount) {
+        return String.format("%,d", amount.longValue()).replace(',', '.') + " đ";
     }
 
     /**
@@ -231,9 +368,20 @@ public class OrderService {
         if (order.getSurchargePaidAt() != null) {
             throw new ConflictException("Đã thu tiền phụ thu của đơn này nên không thể sửa số ký vượt");
         }
+        // khách đang mở trang VNPay để trả phụ thu: đổi số tiền lúc này sẽ lệch với số khách đang trả
+        boolean payingOnline = paymentRepository.existsByOrderIdAndPurposeAndStatusAndCreatedAtAfter(
+                order.getId(), PaymentPurpose.SURCHARGE, PaymentStatus.PENDING,
+                LocalDateTime.now().minusMinutes(PaymentService.PAYMENT_WINDOW_MINUTES));
+        if (payingOnline) {
+            throw new ConflictException("Khách đang thanh toán phụ thu online, vui lòng thử lại sau "
+                    + PaymentService.PAYMENT_WINDOW_MINUTES + " phút");
+        }
         int overweightKg = request.overweightKg();
         order.setOverweightKg(overweightKg);
         order.setSurchargeAmount(overweightFeePerKg.multiply(BigDecimal.valueOf(overweightKg)));
+        if (overweightKg == 0) {
+            order.setSurchargeMethod(null);   // hết phụ thu thì bỏ luôn lựa chọn cách trả của khách
+        }
         if (order.getEmployee() == null) {
             employeeRepository.findByUserId(principal.getId()).ifPresent(order::setEmployee);
         }
@@ -261,11 +409,32 @@ public class OrderService {
         return OrderResponse.from(order);
     }
 
-    /** Ghi nhận đã thu phụ thu (kèm thời điểm thu); không làm gì nếu không có phụ thu hoặc đã thu rồi. */
+    /** Ghi nhận nhân viên đã thu phụ thu bằng tiền mặt; không làm gì nếu không có phụ thu hoặc đã thu rồi. */
     private void recordSurchargePayment(Order order) {
         if (order.getSurchargeAmount().signum() > 0 && order.getSurchargePaidAt() == null) {
             order.setSurchargePaidAt(LocalDateTime.now());
+            order.setSurchargeMethod(SurchargeMethod.CASH);
         }
+    }
+
+    /**
+     * CUSTOMER chọn trả phụ thu bằng tiền mặt (khi giao đồ hoặc khi tới tiệm). Đơn hiện "Sẽ trả tiền mặt";
+     * nhân viên thu tiền rồi bấm "Xác nhận đã thu phụ thu". Muốn đổi ý thì khách vẫn bấm thanh toán online được.
+     */
+    @Transactional
+    public OrderResponse chooseSurchargeCash(UserPrincipal principal, Long id) {
+        Order order = findOwnedOrder(principal, id);
+        if (order.getStatus() == OrderStatus.CANCELLED) {
+            throw new BadRequestException("Đơn hàng đã bị hủy");
+        }
+        if (order.getSurchargeAmount().signum() <= 0) {
+            throw new BadRequestException("Đơn hàng này không có tiền phụ thu");
+        }
+        if (order.getSurchargePaidAt() != null) {
+            throw new ConflictException("Tiền phụ thu của đơn này đã được thanh toán");
+        }
+        order.setSurchargeMethod(SurchargeMethod.CASH);
+        return OrderResponse.from(order);
     }
 
     /** UNPAID -> PAID kèm thời điểm thu tiền; không làm gì khi đơn đã PAID. */

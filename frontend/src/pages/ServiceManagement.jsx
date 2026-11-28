@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Loader2, Pencil, Plus, Search, Shirt, Trash2 } from 'lucide-react';
+import { Loader2, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import ServiceIcon from '../components/common/ServiceIcon';
 import { deleteService, fetchAllServices, updateService } from '../api/adminApi';
 import { getErrorMessage } from '../api/axiosClient';
 import { formatVND } from '../utils/format';
@@ -149,7 +150,7 @@ export default function ServiceManagement() {
                   <tr key={s.id} className={s.status === 'INACTIVE' ? 'bg-gray-50/70 text-gray-400' : ''}>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
-                        {s.imageUrl ? <img src={s.imageUrl} alt="" className="h-10 w-10 rounded-lg object-cover" /> : <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-400"><Shirt className="h-5 w-5" /></span>}
+                        <ServiceIcon service={s} size="sm" />
                         <div className="min-w-0">
                           <p className={`font-medium ${s.status === 'INACTIVE' ? '' : 'text-gray-900'}`}>{s.name}</p>
                           {s.description && <p className="line-clamp-1 max-w-xs text-xs text-gray-500">{s.description}</p>}

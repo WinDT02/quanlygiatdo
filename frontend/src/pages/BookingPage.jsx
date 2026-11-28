@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import ServiceIcon from '../components/common/ServiceIcon';
 import { CheckCircle2, Loader2, Minus, Plus, Shirt, Tag, Truck, Store, X } from 'lucide-react';
 import { checkPromotion, createOrder, fetchPromotions, fetchServices, redirectToVnpay } from '../api/laundryApi';
 import { getErrorMessage } from '../api/axiosClient';
@@ -241,11 +242,7 @@ export default function BookingPage() {
                   const qty = quantities[s.id] ?? 0;
                   return (
                     <li key={s.id} className={`flex flex-wrap items-center gap-3 py-3 ${qty > 0 ? 'bg-blue-50/40' : ''}`}>
-                      {s.imageUrl ? (
-                        <img src={s.imageUrl} alt="" className="h-14 w-14 rounded-lg object-cover" />
-                      ) : (
-                        <span className="flex h-14 w-14 items-center justify-center rounded-lg bg-blue-50 text-blue-500"><Shirt className="h-6 w-6" /></span>
-                      )}
+                      <ServiceIcon service={s} />
                       <div className="min-w-0 flex-1">
                         <p className="font-medium text-gray-900">{s.name}</p>
                         <p className="text-sm text-blue-700">{formatVND(s.price)} / {s.unit}</p>
@@ -266,7 +263,7 @@ export default function BookingPage() {
             )}
             {services.some((s) => String(s.unit).toLowerCase() === 'gói') && (
               <p className="mt-2 text-xs text-gray-400">
-                Giá gói đã gồm tối đa số ký ghi trên tên gói. Tiệm sẽ cân khi nhận đồ, phần vượt tính thêm {formatVND(OVERWEIGHT_FEE_PER_KG)}/kg và thu bằng tiền mặt khi trả đồ.
+                Giá gói đã gồm tối đa số ký ghi trên tên gói. Tiệm sẽ cân khi nhận đồ, phần vượt tính thêm {formatVND(OVERWEIGHT_FEE_PER_KG)}/kg; bạn trả phần này bằng tiền mặt hoặc chuyển khoản VNPay trong mục "Đơn của tôi".
               </p>
             )}
           </section>

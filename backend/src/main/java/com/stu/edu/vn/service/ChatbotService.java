@@ -193,7 +193,8 @@ public class ChatbotService {
         if (o.surchargeAmount() != null && o.surchargeAmount().signum() > 0) {
             sb.append("\n• Phụ thu vượt cân (").append(plain(o.overweightKg())).append(" kg): ")
                     .append(vnd(o.surchargeAmount()))
-                    .append(o.surchargePaidAt() != null ? " (đã thu)" : " (thu bằng tiền mặt khi nhận đồ)");
+                    .append(o.surchargePaidAt() != null ? " (đã thanh toán)"
+                            : " (chưa thanh toán: chọn trả tiền mặt hoặc thanh toán online VNPay trong mục \"Đơn của tôi\")");
         }
         if (o.employeeName() != null && !o.employeeName().isBlank()) {
             sb.append("\n• Nhân viên phụ trách: ").append(o.employeeName());

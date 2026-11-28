@@ -8,12 +8,14 @@ export function OrderStatusBadge({ status }) {
 }
 
 /**
- * Pass `orderStatus` so a cancelled order that was already paid shows "Chờ hoàn tiền" (amber)
- * instead of a green "Đã thanh toán" next to "Đã hủy".
+ * Truyền `orderStatus` (và `refundedAt`) để đơn đã trả tiền rồi bị hủy hiện "Chờ hoàn tiền" (vàng),
+ * hoặc "Đã hoàn tiền" (xám) sau khi nhân viên xác nhận, thay vì "Đã thanh toán" màu xanh cạnh "Đã hủy".
  */
-export function PaymentStatusBadge({ status, orderStatus }) {
+export function PaymentStatusBadge({ status, orderStatus, refundedAt }) {
   if (orderStatus === 'CANCELLED' && status === 'PAID') {
-    return <span className={`${base} bg-amber-100 text-amber-800`}>Chờ hoàn tiền</span>;
+    return refundedAt
+      ? <span className={`${base} bg-slate-100 text-slate-700`}>Đã hoàn tiền</span>
+      : <span className={`${base} bg-amber-100 text-amber-800`}>Chờ hoàn tiền</span>;
   }
   const meta = PAYMENT_STATUS[status];
   return <span className={`${base} ${meta?.badge ?? 'bg-gray-100 text-gray-600'}`}>{meta?.label ?? status}</span>;

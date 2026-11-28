@@ -98,7 +98,7 @@ function PasswordForm() {
     setError('');
     const next = {};
     if (!form.currentPassword) next.currentPassword = 'Vui lòng nhập mật khẩu hiện tại';
-    if (form.newPassword.length < 6 || form.newPassword.length > 72) next.newPassword = 'Mật khẩu mới phải từ 6 đến 72 ký tự';
+    if (form.newPassword.length < 8 || form.newPassword.length > 72) next.newPassword = 'Mật khẩu mới phải từ 8 đến 72 ký tự';
     else if (form.newPassword === form.currentPassword) next.newPassword = 'Mật khẩu mới phải khác mật khẩu hiện tại';
     if (form.confirmPassword !== form.newPassword) next.confirmPassword = 'Mật khẩu nhập lại không khớp';
     setErrors(next);

@@ -35,3 +35,8 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### Bí mật: không bao giờ đẩy lên GitHub ###
+.env
+.env
+!.env

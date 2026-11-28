@@ -27,7 +27,7 @@ function validate(form) {
   if (form.address.length > 500) errors.address = 'Địa chỉ tối đa 500 ký tự';
 
   if (!form.password) errors.password = 'Mật khẩu không được để trống';
-  else if (form.password.length < 6 || form.password.length > 72) errors.password = 'Mật khẩu phải từ 6 đến 72 ký tự';
+  else if (form.password.length < 8 || form.password.length > 72) errors.password = 'Mật khẩu phải từ 8 đến 72 ký tự';
 
   if (!form.confirmPassword) errors.confirmPassword = 'Vui lòng nhập lại mật khẩu';
   else if (form.confirmPassword !== form.password) errors.confirmPassword = 'Mật khẩu nhập lại không khớp';
@@ -145,7 +145,7 @@ export default function Register() {
         <Field label="Email" icon={Mail} type="email" autoComplete="email" placeholder="ban@example.com" value={form.email} onChange={update('email')} error={fieldErrors.email} />
         <Field label="Số điện thoại (không bắt buộc)" icon={Phone} type="tel" autoComplete="tel" placeholder="0912345678" value={form.phone} onChange={update('phone')} error={fieldErrors.phone} />
         <AddressAutocomplete label="Địa chỉ (không bắt buộc)" icon={MapPin} value={form.address} onChange={(v) => setForm((f) => ({ ...f, address: v }))} error={fieldErrors.address} />
-        <Field label="Mật khẩu" icon={Lock} type="password" autoComplete="new-password" placeholder="Từ 6 ký tự" value={form.password} onChange={update('password')} error={fieldErrors.password} />
+        <Field label="Mật khẩu" icon={Lock} type="password" autoComplete="new-password" placeholder="Từ 8 ký tự" value={form.password} onChange={update('password')} error={fieldErrors.password} />
         <Field label="Nhập lại mật khẩu" icon={Lock} type="password" autoComplete="new-password" placeholder="Nhập lại mật khẩu" value={form.confirmPassword} onChange={update('confirmPassword')} error={fieldErrors.confirmPassword} />
 
         <SubmitButton loading={submitting}>Đăng ký</SubmitButton>

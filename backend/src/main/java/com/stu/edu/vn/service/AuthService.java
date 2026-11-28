@@ -24,6 +24,7 @@ import com.stu.edu.vn.repository.UserRepository;
 import com.stu.edu.vn.security.GoogleTokenVerifier;
 import com.stu.edu.vn.security.GoogleUserInfo;
 import com.stu.edu.vn.security.JwtTokenProvider;
+import com.stu.edu.vn.security.LoginAttemptService;
 import com.stu.edu.vn.security.UserPrincipal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -49,6 +50,7 @@ public class AuthService {
     private final JwtTokenProvider jwtTokenProvider;
     private final GoogleTokenVerifier googleTokenVerifier;
     private final RegistrationVerificationService registrationVerificationService;
+    private final LoginAttemptService loginAttemptService;
 
     /**
      * Tạo tài khoản CUSTOMER ở trạng thái PENDING cùng hồ sơ Customer liên kết (1-1 qua user_id),
@@ -103,13 +105,22 @@ public class AuthService {
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
         String email = normalizeEmail(request.email());
+        loginAttemptService.checkNotLocked(email);   // sai quá nhiều lần -> khóa tạm email này (429)
         Authentication authentication;
         try {
             authentication = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(email, request.password()));
+        } catch (BadCredentialsException ex) {
+            loginAttemptService.recordFailure(email);
+            throw ex;
         } catch (DisabledException ex) {
-            throw explainDisabledAccount(email, request.password(), ex);
+            RuntimeException reason = explainDisabledAccount(email, request.password(), ex);
+            if (reason instanceof BadCredentialsException) {
+                loginAttemptService.recordFailure(email);
+            }
+            throw reason;
         }
+        loginAttemptService.reset(email);
 
         UserPrincipal principal = (UserPrincipal) authentication.getPrincipal();
         String token = jwtTokenProvider.generateToken(principal);

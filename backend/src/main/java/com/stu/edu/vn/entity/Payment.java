@@ -1,5 +1,6 @@
 package com.stu.edu.vn.entity;
 
+import com.stu.edu.vn.entity.enums.PaymentPurpose;
 import com.stu.edu.vn.entity.enums.PaymentStatus;
 import jakarta.persistence.*;
 import lombok.*;
@@ -27,6 +28,12 @@ public class Payment extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "order_id", nullable = false)
     private Order order;
+
+    /** Trả tiền đơn hàng hay tiền phụ thu vượt cân. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "purpose", nullable = false, length = 20)
+    @Builder.Default
+    private PaymentPurpose purpose = PaymentPurpose.ORDER;
 
     @Column(name = "txn_ref", nullable = false, unique = true, length = 64)
     private String txnRef;

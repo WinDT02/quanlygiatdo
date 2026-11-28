@@ -1,6 +1,7 @@
 package com.stu.edu.vn.config;
 
 import com.stu.edu.vn.security.JwtAuthenticationFilter;
+import com.stu.edu.vn.security.RateLimitFilter;
 import com.stu.edu.vn.security.RestAccessDeniedHandler;
 import com.stu.edu.vn.security.RestAuthenticationEntryPoint;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +21,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -38,6 +40,9 @@ public class SecurityConfig {
     @Value("${app.cors.allowed-origins}")
     private List<String> allowedOrigins;
 
+    @Value("${app.rate-limit.enabled:true}")
+    private boolean rateLimitEnabled;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    JwtAuthenticationFilter jwtAuthenticationFilter) throws Exception {
@@ -47,12 +52,18 @@ public class SecurityConfig {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // header bảo mật: API chỉ trả JSON nên cấm mọi nội dung nhúng, không gửi Referrer;
+                // HSTS (ép HTTPS) được Spring Security tự thêm khi request đi qua HTTPS
+                .headers(h -> h
+                        .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'none'; frame-ancestors 'none'"))
+                        .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)))
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()   // request kiểm tra trước (pre-flight) của CORS
                         .requestMatchers("/error").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
 
                         // --- xác thực: thứ tự rất quan trọng, /me phải được khớp TRƯỚC wildcard /api/auth/**
                         .requestMatchers("/api/auth/me").authenticated()
@@ -74,7 +85,7 @@ public class SecurityConfig {
 
                         // --- thanh toán: VNPay (và trình duyệt quay về từ VNPay) không có JWT; được bảo vệ bằng vnp_SecureHash
                         .requestMatchers(HttpMethod.GET, "/api/payment/vnpay-callback", "/api/payment/vnpay-ipn").permitAll()
-                        .requestMatchers("/api/payment/create-vnpay-url").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/payment/create-vnpay-url").authenticated()
 
                         // --- ghi danh mục: chỉ ADMIN
                         .requestMatchers(HttpMethod.POST, "/api/services/**").hasRole("ADMIN")
@@ -86,8 +97,9 @@ public class SecurityConfig {
 
                         // --- đơn hàng, phía nhân viên (phải đứng TRƯỚC luật chung /api/orders/**)
                         .requestMatchers(HttpMethod.GET, "/api/orders").hasAnyRole("ADMIN", "EMPLOYEE")
+                        .requestMatchers(HttpMethod.POST, "/api/orders/walk-in").hasAnyRole("ADMIN", "EMPLOYEE")
                         .requestMatchers(HttpMethod.PUT, "/api/orders/*/status", "/api/orders/*/assign", "/api/orders/*/mark-paid",
-                                "/api/orders/*/overweight", "/api/orders/*/surcharge-paid")
+                                "/api/orders/*/overweight", "/api/orders/*/surcharge-paid", "/api/orders/*/refunded")
                                 .hasAnyRole("ADMIN", "EMPLOYEE")
                         // --- đơn hàng, phía khách: người dùng đã đăng nhập, quyền sở hữu được kiểm tra trong OrderService
                         .requestMatchers("/api/orders/**").authenticated()
@@ -96,7 +108,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/reviews").hasRole("CUSTOMER")
 
                         .anyRequest().authenticated())
-                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                // chặn spam / dò mật khẩu (chạy sau CorsFilter để lỗi 429 vẫn có header CORS)
+                .addFilterBefore(new RateLimitFilter(rateLimitEnabled), UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }

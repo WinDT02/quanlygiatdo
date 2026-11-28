@@ -3,6 +3,7 @@ package com.stu.edu.vn.entity;
 import com.stu.edu.vn.entity.enums.DeliveryMethod;
 import com.stu.edu.vn.entity.enums.OrderPaymentStatus;
 import com.stu.edu.vn.entity.enums.OrderStatus;
+import com.stu.edu.vn.entity.enums.SurchargeMethod;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
@@ -114,6 +115,14 @@ public class Order extends BaseEntity {
     /** Thời điểm nhân viên thu xong tiền phụ thu (null = chưa thu). */
     @Column(name = "surcharge_paid_at")
     private LocalDateTime surchargePaidAt;
+
+    /** Thời điểm nhân viên xác nhận đã hoàn tiền cho đơn đã thanh toán rồi bị hủy (null = chưa hoàn). */
+    @Column(name = "refunded_at")
+    private LocalDateTime refundedAt;
+    /** Cách khách chọn trả phụ thu (null = khách chưa chọn). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "surcharge_method", length = 10)
+    private SurchargeMethod surchargeMethod;
 
     /** Đặt true khi khách đã gửi đánh giá cho đơn này. */
     @Column(name = "is_reviewed", nullable = false)

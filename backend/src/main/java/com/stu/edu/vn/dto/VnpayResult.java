@@ -8,6 +8,8 @@ package com.stu.edu.vn.dto;
  * @param success      tiền đã nhận được (trong lần gọi này hoặc lần trước)
  * @param orderId      null khi không xác định được giao dịch
  * @param vnpResponseCode mã VNPay trả về (vnp_ResponseCode), để giao diện giải thích khi thất bại
+ * @param purpose      ORDER (tiền đơn) hoặc SURCHARGE (tiền phụ thu); null khi không xác định được giao dịch
  */
-public record VnpayResult(String rspCode, String message, boolean success, Long orderId, String vnpResponseCode) {
+public record VnpayResult(String rspCode, String message, boolean success, Long orderId, String vnpResponseCode,
+                          String purpose) {
 }

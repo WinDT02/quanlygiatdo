@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Loader2, MapPin } from 'lucide-react';
 import useDebounce from '../../hooks/useDebounce';
-import { hasGooglePlaces, newSessionToken, searchAddresses } from '../../utils/addressSearch';
+import { addressProvider, newSessionToken, searchAddresses } from '../../utils/addressSearch';
+
+const PROVIDER_CREDIT = { google: 'Powered by Google', goong: 'Dữ liệu bản đồ: Goong', osm: '© OpenStreetMap contributors' };
 
 const MIN_CHARS = 3;
 
@@ -176,7 +178,7 @@ export default function AddressAutocomplete({
               </li>
             ))}
             <li className="px-3 pb-1 pt-1 text-right text-[10px] text-gray-400" aria-hidden="true">
-              {hasGooglePlaces() ? 'Powered by Google' : '© OpenStreetMap contributors'}
+              {PROVIDER_CREDIT[addressProvider()]}
             </li>
           </ul>
         )}

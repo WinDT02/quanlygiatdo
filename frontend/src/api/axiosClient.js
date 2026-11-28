@@ -14,8 +14,36 @@ export const SESSION_EXPIRED_EVENT = 'auth:session-expired';
 const axiosClient = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8080/api',
   headers: { 'Content-Type': 'application/json' },
-  timeout: 15000,
+  // backend ở gói free của Render ngủ sau 15 phút, lần đầu thức dậy mất khoảng 1 phút -> chờ tối đa 90 giây
+  timeout: 90000,
 });
+
+/**
+ * Báo cho giao diện khi có request chạy quá {@link SLOW_REQUEST_MS} ms (thường là server đang thức dậy),
+ * để <ServerWakeNotice> hiện dòng "Máy chủ đang khởi động...". event.detail = { pending: số request đang chậm }.
+ */
+export const SLOW_REQUEST_EVENT = 'api:slow-requests';
+const SLOW_REQUEST_MS = 4000;
+let slowPending = 0;
+const emitSlow = () => window.dispatchEvent(new CustomEvent(SLOW_REQUEST_EVENT, { detail: { pending: slowPending } }));
+
+function startSlowTimer(config) {
+  config.slowTimer = setTimeout(() => {
+    config.isSlow = true;
+    slowPending += 1;
+    emitSlow();
+  }, SLOW_REQUEST_MS);
+}
+
+function stopSlowTimer(config) {
+  if (!config) return;
+  clearTimeout(config.slowTimer);
+  if (config.isSlow) {
+    config.isSlow = false;
+    slowPending = Math.max(0, slowPending - 1);
+    emitSlow();
+  }
+}
 
 // ---- request: gắn "Authorization: Bearer <token>" -------------------------------------------
 axiosClient.interceptors.request.use((config) => {
@@ -23,6 +51,7 @@ axiosClient.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+  startSlowTimer(config);
   return config;
 });
 
@@ -46,8 +75,12 @@ export function clearStoredSession() {
 
 axiosClient.interceptors.response.use(
   // Thành công: trả thẳng JSON body, để nơi gọi viết `const orders = await axiosClient.get('/orders')`
-  (response) => response.data,
+  (response) => {
+    stopSlowTimer(response.config);
+    return response.data;
+  },
   (error) => {
+    stopSlowTimer(error.config);
     const config = error.config || {};
     const url = config.url || '';
     const hadToken = Boolean(config.headers?.Authorization);
@@ -72,7 +105,7 @@ export function getErrorMessage(error, fallback = 'Đã có lỗi xảy ra, vui 
     return firstFieldError || data?.message || fallback;
   }
   if (error?.code === 'ECONNABORTED') return 'Máy chủ phản hồi quá lâu, vui lòng thử lại';
-  if (error?.request) return 'Không kết nối được máy chủ. Hãy kiểm tra backend (cổng 8080) đã chạy chưa.';
+  if (error?.request) return 'Không kết nối được máy chủ, vui lòng thử lại sau ít phút.';
   return fallback;
 }
 

@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom';
 import GuestRoute from './components/common/GuestRoute';
 import MainLayout from './components/common/MainLayout';
 import PrivateRoute from './components/common/PrivateRoute';
+import ServerWakeNotice from './components/common/ServerWakeNotice';
 import AdminDashboard from './pages/AdminDashboard';
 import BookingPage from './pages/BookingPage';
 import CustomerOrders from './pages/CustomerOrders';
@@ -25,6 +26,9 @@ import ServiceManagement from './pages/ServiceManagement';
  */
 export default function App() {
   return (
+    <>
+    {/* báo "máy chủ đang khởi động" khi backend (gói free) vừa thức dậy, hiện ở mọi trang kể cả trang đăng nhập */}
+    <ServerWakeNotice />
     <Routes>
       {/* các trang xác thực: toàn màn hình, không có Navbar/Footer. GuestRoute đẩy người đã đăng nhập đi chỗ khác (và xử lý
           redirect right after login / OTP verification / Google sign-in) */}
@@ -64,5 +68,6 @@ export default function App() {
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
+    </>
   );
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Banknote, ClipboardList, Eye, Loader2, RefreshCw, Search, X } from 'lucide-react';
+import { Banknote, ClipboardList, Eye, Loader2, Plus, RefreshCw, Search, Store, X } from 'lucide-react';
 import { markOrderPaid, searchOrders, updateOrderStatus } from '../api/adminApi';
 import { getErrorMessage } from '../api/axiosClient';
 import { ORDER_STATUS } from '../config/orders';
@@ -10,6 +10,7 @@ import ConfirmDialog from '../components/common/ConfirmDialog';
 import Modal from '../components/common/Modal';
 import { OrderStatusBadge, PaymentStatusBadge } from '../components/orders/Badges';
 import AdminOrderModal from '../components/admin/AdminOrderModal';
+import WalkInOrderModal from '../components/admin/WalkInOrderModal';
 import Pagination from '../components/admin/Pagination';
 
 const FILTERS = ['ALL', 'PENDING', 'PROCESSING', 'WASHING', 'COMPLETED', 'CANCELLED'];
@@ -37,6 +38,7 @@ export default function OrderManagement() {
   const [cancelTarget, setCancelTarget] = useState(null);
   const [completeTarget, setCompleteTarget] = useState(null); // COMPLETED trên đơn UNPAID: hỏi về tiền mặt trước
   const [payTarget, setPayTarget] = useState(null);
+  const [walkInOpen, setWalkInOpen] = useState(false); // form tạo đơn tại quầy
   const latestRequest = useRef(0);
 
   // bộ lọc mới -> quay về trang đầu
@@ -108,9 +110,14 @@ export default function OrderManagement() {
           <h1 className="text-2xl font-bold text-gray-900">Quản lý đơn hàng</h1>
           <p className="mt-1 text-sm text-gray-500">Tất cả đơn của tiệm, mới nhất ở trên cùng.</p>
         </div>
-        <button type="button" onClick={() => setTick((n) => n + 1)} disabled={loading} className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50">
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Làm mới
-        </button>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => setTick((n) => n + 1)} disabled={loading} className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Làm mới
+          </button>
+          <button type="button" onClick={() => setWalkInOpen(true)} className="flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700">
+            <Plus className="h-4 w-4" /> Tạo đơn tại quầy
+          </button>
+        </div>
       </div>
 
       <div className="mt-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -176,7 +183,10 @@ export default function OrderManagement() {
                       <p className="text-xs text-gray-400">{formatDateTime(order.orderedAt)}</p>
                     </td>
                     <td className="px-4 py-3 align-top">
-                      <p className="font-medium text-gray-900">{order.customerName}</p>
+                      <p className="flex items-center gap-1.5 font-medium text-gray-900">
+                        {order.customerName}
+                        {order.walkIn && <span className="inline-flex items-center gap-0.5 rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600" title="Đơn tạo tại quầy"><Store className="h-3 w-3" /> Tại quầy</span>}
+                      </p>
                       <p className="text-xs text-gray-500">{order.customerPhone || '—'}</p>
                     </td>
                     <td className="max-w-[16rem] px-4 py-3 align-top text-gray-600">
@@ -184,7 +194,7 @@ export default function OrderManagement() {
                       {order.employeeName && <p className="text-xs text-gray-400">NV: {order.employeeName}</p>}
                     </td>
                     <td className="px-4 py-3 text-right align-top font-semibold text-blue-700">{formatVND(order.totalAmount)}</td>
-                    <td className="px-4 py-3 align-top"><PaymentStatusBadge status={order.paymentStatus} orderStatus={order.status} /></td>
+                    <td className="px-4 py-3 align-top"><PaymentStatusBadge status={order.paymentStatus} orderStatus={order.status} refundedAt={order.refundedAt} /></td>
                     <td className="px-4 py-3 align-top"><OrderStatusBadge status={order.status} /></td>
                     <td className="px-4 py-3 align-top">
                       <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -225,6 +235,21 @@ export default function OrderManagement() {
         </div>
       </div>
 
+      {walkInOpen && (
+        <WalkInOrderModal
+          onClose={() => setWalkInOpen(false)}
+          onCreated={(order) => {
+            setWalkInOpen(false);
+            toast.success(`Đã tạo đơn #${order.id} cho ${order.customerName}`);
+            setStatus('ALL');
+            setKeyword('');
+            setPage(0);
+            setTick((n) => n + 1);
+            setSelectedId(order.id);
+          }}
+        />
+      )}
+
       {selected && (
         <AdminOrderModal
           order={selected}
@@ -257,7 +282,7 @@ export default function OrderManagement() {
         <ConfirmDialog title={`Hủy đơn #${cancelTarget.id}?`} confirmLabel="Hủy đơn" danger busy={busyId === cancelTarget.id} onConfirm={() => changeStatus(cancelTarget, 'CANCELLED')} onClose={() => setCancelTarget(null)}>
           Đơn của <span className="font-semibold">{cancelTarget.customerName}</span> sẽ chuyển sang “Đã hủy” và không thể khôi phục.
           {cancelTarget.paymentStatus === 'PAID' && (
-            <span className="mt-2 block rounded-lg bg-amber-50 p-2 text-xs text-amber-800">Đơn này khách đã thanh toán qua VNPay. Hệ thống chưa tự hoàn tiền: bạn cần hoàn tiền cho khách ({formatVND(cancelTarget.totalAmount)}) thủ công.</span>
+            <span className="mt-2 block rounded-lg bg-amber-50 p-2 text-xs text-amber-800">Khách đã thanh toán đơn này. Sau khi hủy, hoàn {formatVND(cancelTarget.totalAmount)} cho khách rồi mở chi tiết đơn và bấm "Xác nhận đã hoàn tiền".</span>
           )}
         </ConfirmDialog>
       )}

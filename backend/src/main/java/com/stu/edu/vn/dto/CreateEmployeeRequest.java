@@ -17,7 +17,7 @@ public record CreateEmployeeRequest(
         String email,
 
         /** Không bắt buộc. Bỏ trống (hoặc gửi null) thì server tự sinh mật khẩu ngẫu nhiên và trả về một lần duy nhất. */
-        @Size(min = 6, max = 72, message = "Mật khẩu phải từ 6 đến 72 ký tự")
+        @Size(min = 8, max = 72, message = "Mật khẩu phải từ 8 đến 72 ký tự")
         String password,
 
         @Pattern(regexp = "^$|^[0-9+\\-\\s]{8,20}$", message = "Số điện thoại không hợp lệ")

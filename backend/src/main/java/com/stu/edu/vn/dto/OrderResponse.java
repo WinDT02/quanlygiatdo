@@ -24,6 +24,9 @@ public record OrderResponse(
         Integer overweightKg,            // số ký vượt gói (0 = không vượt)
         BigDecimal surchargeAmount,      // tiền phụ thu vượt cân, thu riêng bằng tiền mặt
         LocalDateTime surchargePaidAt,   // null = chưa thu phụ thu
+        LocalDateTime refundedAt,        // đơn đã trả tiền rồi bị hủy: null = chờ hoàn tiền
+        boolean walkIn,                  // đơn tạo tại quầy cho khách vãng lai
+        String surchargeMethod,          // CASH | VNPAY | null (khách chưa chọn cách trả phụ thu)
         String promotionCode,
         boolean reviewed,
         Long customerId,
@@ -52,6 +55,9 @@ public record OrderResponse(
                 o.getOverweightKg(),
                 o.getSurchargeAmount(),
                 o.getSurchargePaidAt(),
+                o.getRefundedAt(),
+                WalkInCustomers.isWalkInEmail(o.getCustomer().getUser().getEmail()),
+                o.getSurchargeMethod() != null ? o.getSurchargeMethod().name() : null,
                 o.getPromotion() != null ? o.getPromotion().getCode() : null,
                 o.isReviewed(),
                 o.getCustomer().getId(),

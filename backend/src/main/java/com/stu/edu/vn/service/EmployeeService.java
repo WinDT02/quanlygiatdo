@@ -1,5 +1,7 @@
 package com.stu.edu.vn.service;
 
+import com.stu.edu.vn.exception.ResourceNotFoundException;
+import com.stu.edu.vn.dto.UpdateEmployeeRequest;
 import com.stu.edu.vn.dto.CreateEmployeeRequest;
 import com.stu.edu.vn.dto.EmployeeCreatedResponse;
 import com.stu.edu.vn.dto.EmployeeResponse;
@@ -70,6 +72,28 @@ public class EmployeeService {
                 .build());
 
         return new EmployeeCreatedResponse(EmployeeResponse.from(employee), generated ? rawPassword : null);
+    }
+
+    /**
+     * ADMIN sửa họ tên, số điện thoại, địa chỉ của nhân viên; có thể đặt lại mật khẩu (sinh mật khẩu tạm mới).
+     * Đặt lại mật khẩu thì các phiên đăng nhập cũ không bị đá ra ngay (token còn hạn tối đa 1 giờ).
+     */
+    @Transactional
+    public EmployeeCreatedResponse update(Long id, UpdateEmployeeRequest request) {
+        Employee employee = employeeRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhân viên"));
+        User user = employee.getUser();
+        user.setFullName(request.fullName().trim());
+        employee.setPhone(blankToNull(request.phone()));
+        employee.setAddress(blankToNull(request.address()));
+
+        String temporaryPassword = null;
+        if (Boolean.TRUE.equals(request.resetPassword())) {
+            temporaryPassword = TemporaryPasswordGenerator.generate();
+            user.setPasswordHash(passwordEncoder.encode(temporaryPassword));
+            user.setAuthProvider(AuthProvider.LOCAL);
+        }
+        return new EmployeeCreatedResponse(EmployeeResponse.from(employee), temporaryPassword);
     }
 
     private String blankToNull(String value) {

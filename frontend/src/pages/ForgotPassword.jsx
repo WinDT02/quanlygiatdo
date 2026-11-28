@@ -70,7 +70,7 @@ export default function ForgotPassword() {
 
     const errors = {};
     if (otp.length !== 6) errors.otp = 'Vui lòng nhập đủ 6 chữ số';
-    if (newPassword.length < 6 || newPassword.length > 72) errors.newPassword = 'Mật khẩu phải từ 6 đến 72 ký tự';
+    if (newPassword.length < 8 || newPassword.length > 72) errors.newPassword = 'Mật khẩu phải từ 8 đến 72 ký tự';
     if (confirmPassword !== newPassword) errors.confirmPassword = 'Mật khẩu nhập lại không khớp';
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
@@ -143,7 +143,7 @@ export default function ForgotPassword() {
           {fieldErrors.otp && <p className="mt-1 text-center text-xs text-red-600">{fieldErrors.otp}</p>}
         </div>
 
-        <Field label="Mật khẩu mới" icon={Lock} type="password" autoComplete="new-password" placeholder="Từ 6 ký tự" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} error={fieldErrors.newPassword} />
+        <Field label="Mật khẩu mới" icon={Lock} type="password" autoComplete="new-password" placeholder="Từ 8 ký tự" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} error={fieldErrors.newPassword} />
         <Field label="Nhập lại mật khẩu mới" icon={Lock} type="password" autoComplete="new-password" placeholder="Nhập lại mật khẩu mới" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} error={fieldErrors.confirmPassword} />
 
         <SubmitButton loading={submitting}>Đặt lại mật khẩu</SubmitButton>

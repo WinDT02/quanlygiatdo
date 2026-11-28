@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Copy, Loader2, Lock, LockOpen, Plus, Search, Users } from 'lucide-react';
+import { CalendarDays, Check, Copy, Loader2, Lock, LockOpen, Mail, MapPin, Pencil, Phone, Plus, Search, ShieldCheck, UserCheck, UserX, Users } from 'lucide-react';
 import { fetchEmployees, updateUserStatus } from '../api/adminApi';
 import { getErrorMessage } from '../api/axiosClient';
 import { formatDateTime } from '../utils/format';
@@ -40,7 +40,8 @@ export default function EmployeeManagement() {
   const [filter, setFilter] = useState('ALL');
   const [search, setSearch] = useState('');
   const [formOpen, setFormOpen] = useState(false);
-  const [created, setCreated] = useState(null); // { employee, temporaryPassword }
+  const [editing, setEditing] = useState(null); // nhân viên đang sửa (null = popup thêm mới)
+  const [created, setCreated] = useState(null); // { employee, temporaryPassword, mode }
   const [statusTarget, setStatusTarget] = useState(null);
   const [busy, setBusy] = useState(false);
 
@@ -81,6 +82,16 @@ export default function EmployeeManagement() {
   };
 
   const locking = statusTarget?.status === 'ACTIVE';
+  const activeCount = employees.filter((e) => e.status === 'ACTIVE').length;
+
+  const openCreate = () => {
+    setEditing(null);
+    setFormOpen(true);
+  };
+  const openEdit = (emp) => {
+    setEditing(emp);
+    setFormOpen(true);
+  };
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -89,9 +100,22 @@ export default function EmployeeManagement() {
           <h1 className="text-2xl font-bold text-gray-900">Quản lý nhân viên</h1>
           <p className="mt-1 text-sm text-gray-500">Tài khoản nhân viên xử lý đơn hàng. Khóa tài khoản có hiệu lực ngay lập tức.</p>
         </div>
-        <button type="button" onClick={() => setFormOpen(true)} className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">
+        <button type="button" onClick={openCreate} className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">
           <Plus className="h-4 w-4" /> Thêm nhân viên
         </button>
+      </div>
+
+      <div className="mt-5 grid grid-cols-3 gap-3">
+        {[
+          { icon: Users, label: 'Tổng nhân sự', value: employees.length, tone: 'bg-blue-50 text-blue-600' },
+          { icon: UserCheck, label: 'Đang làm việc', value: activeCount, tone: 'bg-green-50 text-green-600' },
+          { icon: UserX, label: 'Đã khóa', value: employees.length - activeCount, tone: 'bg-red-50 text-red-600' },
+        ].map(({ icon: Icon, label, value, tone }) => (
+          <div key={label} className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-gray-100">
+            <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${tone}`}><Icon className="h-5 w-5" /></span>
+            <div><p className="text-2xl font-bold text-gray-900">{value}</p><p className="text-xs text-gray-500">{label}</p></div>
+          </div>
+        ))}
       </div>
 
       <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -110,76 +134,78 @@ export default function EmployeeManagement() {
 
       {error && <Alert variant="error" className="mt-4">{error} <button type="button" onClick={load} className="font-semibold underline">Thử lại</button></Alert>}
 
-      <div className="mt-4 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-gray-100">
-        {loading && employees.length === 0 ? (
-          <div className="flex justify-center py-16"><Loader2 className="h-8 w-8 animate-spin text-blue-600" /></div>
-        ) : visible.length === 0 ? (
-          <div className="py-16 text-center">
-            <Users className="mx-auto h-12 w-12 text-gray-300" />
-            <p className="mt-3 text-gray-600">{employees.length === 0 ? 'Chưa có nhân viên nào.' : 'Không có nhân viên phù hợp.'}</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[48rem] text-sm">
-              <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">
-                <tr>
-                  <th className="px-4 py-3">Nhân viên</th>
-                  <th className="px-4 py-3">Liên hệ</th>
-                  <th className="px-4 py-3">Ngày tạo</th>
-                  <th className="px-4 py-3">Trạng thái</th>
-                  <th className="px-4 py-3 text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {visible.map((emp) => (
-                  <tr key={emp.id}>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-3">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-semibold text-white">{emp.fullName.trim().charAt(0).toUpperCase()}</span>
-                        <div className="min-w-0">
-                          <p className="font-medium text-gray-900">{emp.fullName}</p>
-                          <p className="truncate text-xs text-gray-500">{emp.email}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-gray-600">
-                      <p>{emp.phone || '—'}</p>
-                      {emp.address && <p className="max-w-[14rem] truncate text-xs text-gray-400">{emp.address}</p>}
-                    </td>
-                    <td className="px-4 py-3 text-gray-500">{formatDateTime(emp.createdAt)}</td>
-                    <td className="px-4 py-3">
-                      <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${emp.status === 'ACTIVE' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                        {emp.status === 'ACTIVE' ? 'Đang làm việc' : 'Đã khóa'}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button type="button" onClick={() => setStatusTarget(emp)} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium ${emp.status === 'ACTIVE' ? 'border-red-300 text-red-600 hover:bg-red-50' : 'border-green-300 text-green-700 hover:bg-green-50'}`}>
-                        {emp.status === 'ACTIVE' ? <><Lock className="h-3.5 w-3.5" /> Khóa</> : <><LockOpen className="h-3.5 w-3.5" /> Mở khóa</>}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      {loading && employees.length === 0 ? (
+        <div className="flex justify-center py-16"><Loader2 className="h-8 w-8 animate-spin text-blue-600" /></div>
+      ) : visible.length === 0 ? (
+        <div className="mt-4 rounded-2xl bg-white py-16 text-center shadow-sm ring-1 ring-gray-100">
+          <Users className="mx-auto h-12 w-12 text-gray-300" />
+          <p className="mt-3 text-gray-600">{employees.length === 0 ? 'Chưa có nhân viên nào.' : 'Không có nhân viên phù hợp.'}</p>
+        </div>
+      ) : (
+        <ul className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {visible.map((emp) => {
+            const active = emp.status === 'ACTIVE';
+            return (
+              <li key={emp.id} className={`flex flex-col rounded-2xl bg-white shadow-sm ring-1 transition hover:shadow-md ${active ? 'ring-gray-100' : 'ring-red-100'}`}>
+                <div className="flex items-start gap-3 p-5">
+                  <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-lg font-bold text-white ${active ? 'bg-gradient-to-br from-blue-500 to-sky-400' : 'bg-gray-300'}`}>
+                    {emp.fullName.trim().charAt(0).toUpperCase()}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-gray-900">{emp.fullName}</p>
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      {emp.role === 'ADMIN' && <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-700"><ShieldCheck className="h-3 w-3" /> Quản lý</span>}
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{active ? 'Đang làm việc' : 'Đã khóa'}</span>
+                    </div>
+                  </div>
+                </div>
+                <dl className="flex-1 space-y-2 border-t border-gray-100 px-5 py-4 text-sm text-gray-600">
+                  <div className="flex items-center gap-2"><Mail className="h-4 w-4 shrink-0 text-gray-400" /><dd className="truncate">{emp.email}</dd></div>
+                  <div className="flex items-center gap-2"><Phone className="h-4 w-4 shrink-0 text-gray-400" /><dd>{emp.phone || <span className="text-gray-400">Chưa có số điện thoại</span>}</dd></div>
+                  <div className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" /><dd className="line-clamp-2">{emp.address || <span className="text-gray-400">Chưa có địa chỉ</span>}</dd></div>
+                  <div className="flex items-center gap-2"><CalendarDays className="h-4 w-4 shrink-0 text-gray-400" /><dd>Tham gia {formatDateTime(emp.createdAt)}</dd></div>
+                </dl>
+                <div className="flex gap-2 border-t border-gray-100 p-3">
+                  <button type="button" onClick={() => openEdit(emp)} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-gray-300 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                    <Pencil className="h-4 w-4" /> Sửa
+                  </button>
+                  {emp.role !== 'ADMIN' && (
+                    <button type="button" onClick={() => setStatusTarget(emp)} className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg border py-2 text-sm font-medium ${active ? 'border-red-200 text-red-600 hover:bg-red-50' : 'border-green-300 text-green-700 hover:bg-green-50'}`}>
+                      {active ? <><Lock className="h-4 w-4" /> Khóa</> : <><LockOpen className="h-4 w-4" /> Mở khóa</>}
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       {formOpen && (
         <EmployeeFormModal
+          employee={editing}
           onClose={() => setFormOpen(false)}
-          onCreated={(result) => {
+          onSaved={(result, mode) => {
             setFormOpen(false);
-            setCreated(result);
-            load();
+            if (mode === 'create' || result.temporaryPassword) {
+              setCreated({ ...result, mode }); // hiện email + mật khẩu tạm (chỉ một lần)
+            } else {
+              toast.success(`Đã lưu thông tin ${result.employee.fullName}`);
+            }
+            setEmployees((list) => (mode === 'edit' ? list.map((e) => (e.id === result.employee.id ? result.employee : e)) : list));
+            if (mode === 'create') load();
           }}
         />
       )}
 
       {created && (
-        <Modal title="Đã tạo tài khoản nhân viên" onClose={() => setCreated(null)} size="sm">
+        <Modal title={created.mode === 'edit' ? 'Đã đặt lại mật khẩu' : 'Đã tạo tài khoản nhân viên'} onClose={() => setCreated(null)} size="sm">
           <div className="space-y-4 text-sm">
-            <p className="text-gray-600">Tài khoản của <span className="font-semibold text-gray-900">{created.employee.fullName}</span> đã sẵn sàng.</p>
+            <p className="text-gray-600">
+              {created.mode === 'edit' ? 'Mật khẩu mới của ' : 'Tài khoản của '}
+              <span className="font-semibold text-gray-900">{created.employee.fullName}</span>
+              {created.mode === 'edit' ? ' đã được tạo.' : ' đã sẵn sàng.'}
+            </p>
             <div className="space-y-2 rounded-xl bg-gray-50 p-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0"><p className="text-xs text-gray-500">Email đăng nhập</p><p className="truncate font-mono text-gray-900">{created.employee.email}</p></div>

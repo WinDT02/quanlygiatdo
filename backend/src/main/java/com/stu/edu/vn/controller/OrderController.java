@@ -2,6 +2,7 @@ package com.stu.edu.vn.controller;
 
 import com.stu.edu.vn.dto.AssignEmployeeRequest;
 import com.stu.edu.vn.dto.CreateOrderRequest;
+import com.stu.edu.vn.dto.CreateWalkInOrderRequest;
 import com.stu.edu.vn.dto.OrderResponse;
 import com.stu.edu.vn.dto.PageResponse;
 import com.stu.edu.vn.dto.UpdateOrderStatusRequest;
@@ -29,6 +30,19 @@ public class OrderController {
     public ResponseEntity<OrderResponse> create(@AuthenticationPrincipal UserPrincipal principal,
                                                 @Valid @RequestBody CreateOrderRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(orderService.create(principal, request));
+    }
+
+    /** ADMIN / EMPLOYEE tạo đơn tại quầy cho khách mang đồ tới tiệm (tìm hoặc tạo khách theo số điện thoại). */
+    @PostMapping("/walk-in")
+    public ResponseEntity<OrderResponse> createWalkIn(@AuthenticationPrincipal UserPrincipal principal,
+                                                      @Valid @RequestBody CreateWalkInOrderRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(orderService.createWalkIn(principal, request));
+    }
+
+    /** ADMIN / EMPLOYEE xác nhận đã hoàn tiền cho đơn đã thanh toán rồi bị hủy. */
+    @PutMapping("/{id}/refunded")
+    public OrderResponse markRefunded(@AuthenticationPrincipal UserPrincipal principal, @PathVariable Long id) {
+        return orderService.markRefunded(principal, id);
     }
 
     /**
@@ -77,6 +91,12 @@ public class OrderController {
     }
 
     /** ADMIN / EMPLOYEE xác nhận đã thu tiền phụ thu vượt cân (tiền mặt khi trả đồ). */
+    /** CUSTOMER chọn trả phụ thu bằng tiền mặt (trả online thì dùng /api/payment/create-vnpay-url?purpose=SURCHARGE). */
+    @PutMapping("/{id}/surcharge-cash")
+    public OrderResponse chooseSurchargeCash(@AuthenticationPrincipal UserPrincipal principal, @PathVariable Long id) {
+        return orderService.chooseSurchargeCash(principal, id);
+    }
+
     @PutMapping("/{id}/surcharge-paid")
     public OrderResponse markSurchargePaid(@AuthenticationPrincipal UserPrincipal principal, @PathVariable Long id) {
         return orderService.markSurchargePaid(principal, id);

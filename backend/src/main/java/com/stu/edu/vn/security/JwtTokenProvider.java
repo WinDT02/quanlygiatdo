@@ -19,6 +19,8 @@ public class JwtTokenProvider {
 
     private static final String CLAIM_EMAIL = "email";
     private static final String CLAIM_ROLE = "role";
+    private static final String PUBLIC_SAMPLE_KEY =
+            "404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970";
 
     private final SecretKey key;
     private final long accessExpirationMs;
@@ -27,6 +29,13 @@ public class JwtTokenProvider {
             @Value("${app.jwt.secret}") String base64Secret,
             @Value("${app.jwt.access-expiration-ms}") long accessExpirationMs) {
 
+        if (base64Secret == null || base64Secret.isBlank()) {
+            throw new IllegalStateException("Thiếu biến môi trường JWT_SECRET (tạo bằng: openssl rand -base64 64)");
+        }
+        // khóa mẫu chép từ tutorial trên mạng: ai cũng biết nên ai cũng ký được token giả -> không cho chạy
+        if (PUBLIC_SAMPLE_KEY.equalsIgnoreCase(base64Secret.trim())) {
+            throw new IllegalStateException("JWT_SECRET đang là khóa mẫu công khai, hãy tạo khóa mới");
+        }
         byte[] keyBytes = Decoders.BASE64.decode(base64Secret);
         if (keyBytes.length < 32) {
             throw new IllegalStateException(

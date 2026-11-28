@@ -1,19 +1,36 @@
+# =====================================================================
+#  Cấu hình backend. KHÔNG ghi mật khẩu / khóa bí mật vào file này.
+#  - Chạy trên máy: tạo file backend/.env (chép từ .env.example rồi điền), Spring tự đọc.
+#  - Chạy trên Render: khai báo các biến này ở mục Environment của service.
+#  Cú pháp ${TEN_BIEN:gia_tri_mac_dinh}: không có biến thì dùng giá trị sau dấu ":".
+#  Biến không có giá trị mặc định (JWT_SECRET) là BẮT BUỘC, thiếu thì ứng dụng không khởi động.
+# =====================================================================
 spring:
   application:
     name: backend
+  config:
+    # đọc file .env ở thư mục chạy ứng dụng (thư mục backend khi chạy bằng IntelliJ); không có thì bỏ qua
+    import: optional:file:.env[.properties]
   datasource:
-    url: jdbc:mysql://localhost:3306/laundry_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
-    username: root
-    password:
+    # máy: MySQL local. Render: chuỗi kết nối TiDB Cloud (cổng 4000, bắt buộc TLS)
+    url: ${DB_URL:jdbc:mysql://localhost:3306/laundry_db?useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:5}   # gói free RAM nhỏ, 5 kết nối là đủ
+      minimum-idle: 1
   jpa:
     hibernate:
-      ddl-auto: none
-    show-sql: true
+      ddl-auto: none                          # bảng được tạo bằng file SQL, Hibernate không tự sửa
+    show-sql: ${SHOW_SQL:false}               # chỉ bật khi debug trên máy
+  jmx:
+    enabled: false
   mail:
-    host: smtp.gmail.com
-    port: 587
-    username: hoaian292015@gmail.com
-    password: mhwxvjsnyjnzcuoc
+    # chỉ dùng khi chạy trên máy (Render free chặn cổng SMTP, trên Render dùng BREVO_API_KEY)
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
     properties:
       mail:
         smtp:
@@ -21,20 +38,34 @@ spring:
           starttls:
             enable: true
 
+server:
+  port: ${PORT:8080}                          # Render tự cấp biến PORT
+  # đứng sau proxy HTTPS của Render: lấy đúng IP khách và nhận biết request là HTTPS
+  forward-headers-strategy: native
+
 app:
   jwt:
-    secret: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
-    access-expiration-ms: 3600000
+    secret: ${JWT_SECRET}                     # chuỗi Base64 >= 32 byte, tạo bằng: openssl rand -base64 64
+    access-expiration-ms: ${JWT_EXPIRATION_MS:3600000}
   cors:
-    allowed-origins: http://localhost:5173
+    # nhiều địa chỉ thì ngăn cách bằng dấu phẩy, ví dụ: https://tiemgiat.vercel.app,http://localhost:5173
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
   google:
-    client-id: 1069470859987-qghpt5vj0h53tp5tlejeeb099f0j64ft.apps.googleusercontent.com
+    client-id: ${GOOGLE_CLIENT_ID:}
   order:
-    shipping-fee: 15000
+    shipping-fee: ${SHIPPING_FEE:15000}
+    overweight-fee-per-kg: ${OVERWEIGHT_FEE_PER_KG:15000}
   store:
-    address: "180 Cao Lỗ, Phường 4, Quận 8, TP.HCM"
+    address: ${STORE_ADDRESS:180 Cao Lỗ, Phường 4, Quận 8, TP.HCM}
+  mail:
+    from: ${MAIL_FROM:}                       # email người gửi (với Brevo phải là email đã xác minh)
+    from-name: ${MAIL_FROM_NAME:Tiệm giặt sấy}
+    brevo-api-key: ${BREVO_API_KEY:}          # có khóa này thì gửi qua Brevo HTTP API thay vì SMTP
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
   vnpay:
-    tmn-code: CGXZLS0Z
-    hash-secret: XNBCJFAKAZQSGTARRLGCHVZWCIOIGSHN
-    url: https://sandbox.vnpayment.vn/paymentv2/vpcpay.html
-    return-url: http://localhost:8080/api/payment/vnpay-callback
+    tmn-code: ${VNPAY_TMN_CODE:}
+    hash-secret: ${VNPAY_HASH_SECRET:}
+    url: ${VNPAY_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+    return-url: ${VNPAY_RETURN_URL:http://localhost:8080/api/payment/vnpay-callback}
+    frontend-result-url: ${FRONTEND_URL:http://localhost:5173}/payment/result

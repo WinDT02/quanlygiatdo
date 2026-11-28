@@ -24,6 +24,10 @@ export const setOrderOverweight = (id, overweightKg) => axiosClient.put(`/orders
 /** Nhân viên xác nhận đã thu tiền phụ thu vượt cân (tiền mặt). Trả về đơn đã cập nhật. */
 export const markSurchargePaid = (id) => axiosClient.put(`/orders/${id}/surcharge-paid`);
 export const assignOrderEmployee = (id, employeeId) => axiosClient.put(`/orders/${id}/assign`, { employeeId });
+/** Nhân viên xác nhận đã hoàn tiền cho đơn đã thanh toán rồi bị hủy. */
+export const markOrderRefunded = (id) => axiosClient.put(`/orders/${id}/refunded`);
+/** Tạo đơn tại quầy: { customerName, phone, items: [{ serviceId, quantity }], note, paidNow }. */
+export const createWalkInOrder = (body) => axiosClient.post('/orders/walk-in', body);
 
 // ---- dịch vụ (ADMIN) ----
 export const fetchAllServices = () => axiosClient.get('/services', { params: { all: true } }); // gồm cả INACTIVE
@@ -36,6 +40,8 @@ export const deleteService = (id) => axiosClient.delete(`/services/${id}`);
 export const fetchEmployees = (status) => axiosClient.get('/admin/employees', { params: status ? { status } : {} });
 /** Trả về { employee, temporaryPassword } - temporaryPassword chỉ có khi server tự sinh mật khẩu. */
 export const createEmployee = (body) => axiosClient.post('/admin/employees', body);
+/** Sửa nhân viên (id = EmployeeResponse.id): { fullName, phone, address, resetPassword }. Trả về { employee, temporaryPassword }. */
+export const updateEmployee = (id, body) => axiosClient.put(`/admin/employees/${id}`, body);
 /** `userId` là EmployeeResponse.userId (không phải id nhân viên). */
 export const updateUserStatus = (userId, status) => axiosClient.put(`/admin/users/${userId}/status`, { status });
 

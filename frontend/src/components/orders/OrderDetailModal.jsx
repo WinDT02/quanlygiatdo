@@ -8,14 +8,16 @@ import Modal from '../common/Modal';
 import { Alert, useToast } from '../common/Toast';
 import { OrderStatusBadge, PaymentStatusBadge } from './Badges';
 import ReviewForm from './ReviewForm';
+import SurchargePanel from './SurchargePanel';
 
-function ProgressTracker({ status, paymentStatus }) {
+function ProgressTracker({ status, paymentStatus, refundedAt }) {
   if (status === 'CANCELLED') {
     return (
       <Alert variant="error" title="Đơn hàng đã bị hủy">
         Đơn này không còn được xử lý.
-        {paymentStatus === 'PAID' && (
-          <span className="mt-1 block font-medium">Đơn này đã thanh toán. Cửa hàng sẽ liên hệ với bạn để hoàn lại số tiền đã thanh toán.</span>
+        {paymentStatus === 'PAID' && (refundedAt
+          ? <span className="mt-1 block font-medium">Tiệm đã hoàn tiền cho bạn lúc {formatDateTime(refundedAt)}.</span>
+          : <span className="mt-1 block font-medium">Đơn này đã thanh toán. Cửa hàng sẽ liên hệ với bạn để hoàn lại số tiền đã thanh toán.</span>
         )}
       </Alert>
     );
@@ -87,11 +89,11 @@ export default function OrderDetailModal({ order, onClose, onChanged }) {
       <div className="space-y-5">
         <div className="flex flex-wrap items-center gap-2">
           <OrderStatusBadge status={order.status} />
-          <PaymentStatusBadge status={order.paymentStatus} orderStatus={order.status} />
+          <PaymentStatusBadge status={order.paymentStatus} orderStatus={order.status} refundedAt={order.refundedAt} />
           <span className="text-sm text-gray-500">Đặt lúc {formatDateTime(order.orderedAt)}</span>
         </div>
 
-        <ProgressTracker status={order.status} paymentStatus={order.paymentStatus} />
+        <ProgressTracker status={order.status} paymentStatus={order.paymentStatus} refundedAt={order.refundedAt} />
 
         {error && <Alert variant="error" onClose={() => setError('')}>{error}</Alert>}
 
@@ -149,19 +151,7 @@ export default function OrderDetailModal({ order, onClose, onChanged }) {
           {order.paidAt && <p className="text-right text-xs text-gray-400">Đã thanh toán lúc {formatDateTime(order.paidAt)}</p>}
         </dl>
 
-        {Number(order.surchargeAmount) > 0 && (
-          <div className={`rounded-lg px-3 py-2 text-sm ${order.surchargePaidAt ? 'bg-green-50 text-green-800' : 'bg-amber-50 text-amber-800'}`}>
-            <p className="flex justify-between font-medium">
-              <span>Phụ thu vượt cân ({order.overweightKg} kg)</span>
-              <span>{formatVND(order.surchargeAmount)}</span>
-            </p>
-            <p className="mt-0.5 text-xs">
-              {order.surchargePaidAt
-                ? `Đã thu lúc ${formatDateTime(order.surchargePaidAt)}.`
-                : 'Đồ của bạn nặng hơn số ký của gói. Khoản này không nằm trong số tiền đã thanh toán, vui lòng trả tiền mặt khi nhận đồ.'}
-            </p>
-          </div>
-        )}
+        <SurchargePanel order={order} onChanged={onChanged} />
 
         {reviewing && canReview && (
           <ReviewForm orderId={order.id} onCancel={() => setReviewing(false)} onSubmitted={() => { setReviewing(false); onChanged(); }} />

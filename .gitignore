@@ -1,0 +1,5 @@
+# Bí mật và file build
+.env
+.env.*
+!.env.example
+node_modules/

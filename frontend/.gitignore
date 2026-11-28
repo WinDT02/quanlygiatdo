@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# biến môi trường (không đẩy lên GitHub)
+.env
+.env.*
+!.env.example

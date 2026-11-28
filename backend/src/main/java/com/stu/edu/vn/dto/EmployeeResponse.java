@@ -16,6 +16,7 @@ public record EmployeeResponse(
         String phone,
         String address,
         String status,          // ACTIVE | BANNED
+        String role,            // ADMIN | EMPLOYEE
         LocalDateTime createdAt
 ) {
     /** User của nhân viên phải được nạp sẵn (các truy vấn repository đã dùng join fetch). */
@@ -28,6 +29,7 @@ public record EmployeeResponse(
                 employee.getPhone(),
                 employee.getAddress(),
                 employee.getUser().getStatus().name(),
+                employee.getUser().getRole().getName().name(),
                 employee.getCreatedAt());
     }
 }

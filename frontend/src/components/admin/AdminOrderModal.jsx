@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Banknote, CheckCircle2, Loader2, MapPin, MessageSquareText, Phone, Scale, Truck, User, UserCheck } from 'lucide-react';
-import { assignOrderEmployee, fetchEmployees, markOrderPaid, markSurchargePaid, setOrderOverweight, updateOrderStatus } from '../../api/adminApi';
+import { Banknote, CheckCircle2, RotateCcw, Loader2, MapPin, MessageSquareText, Phone, Scale, Truck, User, UserCheck } from 'lucide-react';
+import { assignOrderEmployee, fetchEmployees, markOrderPaid, markOrderRefunded, markSurchargePaid, setOrderOverweight, updateOrderStatus } from '../../api/adminApi';
 import { getErrorMessage } from '../../api/axiosClient';
 import { useAuth } from '../../context/AuthContext';
 import { DELIVERY_LABELS, ORDER_STATUS, OVERWEIGHT_FEE_PER_KG } from '../../config/orders';
@@ -37,6 +37,10 @@ export default function AdminOrderModal({ order, onClose, onUpdated }) {
   const [error, setError] = useState('');
   const [cashCollected, setCashCollected] = useState(false);
   const canCollect = order.paymentStatus === 'UNPAID' && order.status !== 'CANCELLED';
+  // đơn đã trả tiền rồi bị hủy: nhân viên hoàn tiền cho khách rồi bấm xác nhận
+  // số tiền khách đã trả = tiền đơn (nếu đã thanh toán) + phụ thu (nếu đã thu)
+  const refundable = (order.paymentStatus === 'PAID' ? Number(order.totalAmount) : 0) + (order.surchargePaidAt ? Number(order.surchargeAmount ?? 0) : 0);
+  const refundDue = order.status === 'CANCELLED' && refundable > 0 && !order.refundedAt;
 
   // Phụ thu vượt cân: nhập số ký vượt gói sau khi cân đồ (chỉ sửa được khi đơn chưa xong/hủy và chưa thu phụ thu)
   const surcharge = Number(order.surchargeAmount ?? 0);
@@ -88,7 +92,7 @@ export default function AdminOrderModal({ order, onClose, onUpdated }) {
       <div className="space-y-5">
         <div className="flex flex-wrap items-center gap-2">
           <OrderStatusBadge status={order.status} />
-          <PaymentStatusBadge status={order.paymentStatus} orderStatus={order.status} />
+          <PaymentStatusBadge status={order.paymentStatus} orderStatus={order.status} refundedAt={order.refundedAt} />
           <span className="text-sm text-gray-500">Đặt lúc {formatDateTime(order.orderedAt)}</span>
         </div>
 
@@ -142,14 +146,16 @@ export default function AdminOrderModal({ order, onClose, onUpdated }) {
           <div className="flex justify-between border-t border-gray-200 pt-2 text-base font-bold"><dt>Tổng cộng</dt><dd className="text-blue-700">{formatVND(order.totalAmount)}</dd></div>
           <div className="flex items-center justify-between pt-1">
             <dt className="text-gray-500">Thanh toán</dt>
-            <dd className="text-right"><PaymentStatusBadge status={order.paymentStatus} orderStatus={order.status} />{order.paidAt && <span className="block text-xs text-gray-400">{formatDateTime(order.paidAt)}</span>}</dd>
+            <dd className="text-right"><PaymentStatusBadge status={order.paymentStatus} orderStatus={order.status} refundedAt={order.refundedAt} />{order.paidAt && <span className="block text-xs text-gray-400">{formatDateTime(order.paidAt)}</span>}</dd>
           </div>
           {surcharge > 0 && (
             <div className="flex items-center justify-between pt-1">
               <dt className="text-gray-500">Phụ thu vượt cân ({order.overweightKg} kg)</dt>
               <dd className="text-right font-medium">{formatVND(surcharge)}
                 <span className={`block text-xs font-normal ${order.surchargePaidAt ? 'text-green-600' : 'text-amber-600'}`}>
-                  {order.surchargePaidAt ? `Đã thu ${formatDateTime(order.surchargePaidAt)}` : 'Chưa thu (tiền mặt)'}
+                  {order.surchargePaidAt
+                    ? `${order.surchargeMethod === 'VNPAY' ? 'Khách đã chuyển khoản VNPay' : 'Đã thu tiền mặt'} · ${formatDateTime(order.surchargePaidAt)}`
+                    : order.surchargeMethod === 'CASH' ? 'Chưa thu · khách chọn trả tiền mặt' : 'Chưa thu · khách chưa chọn cách trả'}
                 </span>
               </dd>
             </div>
@@ -159,6 +165,21 @@ export default function AdminOrderModal({ order, onClose, onUpdated }) {
               <button type="button" disabled={busy !== null} onClick={() => run('pay', () => markOrderPaid(order.id), `Đơn #${order.id}: đã thu ${formatVND(order.totalAmount)}`)} className="flex items-center gap-1.5 rounded-lg border border-green-300 px-3 py-1.5 text-xs font-medium text-green-700 hover:bg-green-50 disabled:opacity-60">
                 {busy === 'pay' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Banknote className="h-3.5 w-3.5" />} Xác nhận đã thu tiền mặt
               </button>
+            </div>
+          )}
+          {order.refundedAt && (
+            <div className="flex items-center justify-between pt-1 text-slate-600">
+              <dt>Đã hoàn tiền</dt><dd className="text-xs">{formatDateTime(order.refundedAt)}</dd>
+            </div>
+          )}
+          {refundDue && (
+            <div className="space-y-1 pt-1">
+              <p className="text-right text-xs text-amber-700">Khách đã trả {formatVND(refundable)}{order.surchargePaidAt ? ' (gồm phụ thu)' : ''} nhưng đơn bị hủy: hoàn tiền cho khách rồi bấm xác nhận.</p>
+              <div className="flex justify-end">
+                <button type="button" disabled={busy !== null} onClick={() => run('refund', () => markOrderRefunded(order.id), `Đơn #${order.id}: đã hoàn tiền`)} className="flex items-center gap-1.5 rounded-lg border border-amber-400 px-3 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-50 disabled:opacity-60">
+                  {busy === 'refund' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />} Xác nhận đã hoàn tiền
+                </button>
+              </div>
             </div>
           )}
           {surchargeDue && (
@@ -193,7 +214,7 @@ export default function AdminOrderModal({ order, onClose, onUpdated }) {
               {busy === 'overweight' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Scale className="h-4 w-4" />} Lưu vượt cân
             </button>
             <p className="basis-full text-xs text-gray-500">
-              Làm tròn lên số nguyên, nhập 0 nếu không vượt. Phụ thu {formatVND(OVERWEIGHT_FEE_PER_KG)}/kg, khách trả tiền mặt khi nhận lại đồ (không qua VNPay).
+              Làm tròn lên số nguyên, nhập 0 nếu không vượt. Phụ thu {formatVND(OVERWEIGHT_FEE_PER_KG)}/kg. Khách thấy khoản này trong đơn và chọn trả tiền mặt hoặc chuyển khoản VNPay (trả VNPay thì hệ thống tự ghi nhận).
               {overweightValid && overweightValue > 0 && <> Dự kiến: <strong>{formatVND(OVERWEIGHT_FEE_PER_KG * overweightValue)}</strong>.</>}
             </p>
           </div>

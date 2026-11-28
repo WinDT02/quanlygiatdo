@@ -104,7 +104,7 @@ export default function CustomerOrders() {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-gray-900">Đơn #{order.id}</span>
                       <OrderStatusBadge status={order.status} />
-                      <PaymentStatusBadge status={order.paymentStatus} orderStatus={order.status} />
+                      <PaymentStatusBadge status={order.paymentStatus} orderStatus={order.status} refundedAt={order.refundedAt} />
                       {order.status === 'COMPLETED' && !order.reviewed && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-700">Chưa đánh giá</span>}
                     </div>
                     <p className="mt-1 truncate text-sm text-gray-500">

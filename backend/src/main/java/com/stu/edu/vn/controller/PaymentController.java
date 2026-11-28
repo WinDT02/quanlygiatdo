@@ -3,6 +3,7 @@ package com.stu.edu.vn.controller;
 import com.stu.edu.vn.config.VNPayConfig;
 import com.stu.edu.vn.dto.CreatePaymentUrlResponse;
 import com.stu.edu.vn.dto.VnpayResult;
+import com.stu.edu.vn.entity.enums.PaymentPurpose;
 import com.stu.edu.vn.security.UserPrincipal;
 import com.stu.edu.vn.service.PaymentService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -11,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,11 +34,12 @@ public class PaymentController {
     private final VNPayConfig vnPayConfig;
 
     /** Khách thanh toán đơn của chính mình: trả URL mà ứng dụng React phải chuyển trình duyệt tới. */
-    @GetMapping("/create-vnpay-url")
+    @PostMapping("/create-vnpay-url")   // POST vì mỗi lần gọi tạo một bản ghi thanh toán mới
     public CreatePaymentUrlResponse createVnpayUrl(@AuthenticationPrincipal UserPrincipal principal,
                                                    @RequestParam Long orderId,
+                                                   @RequestParam(defaultValue = "ORDER") PaymentPurpose purpose,
                                                    HttpServletRequest request) {
-        return paymentService.createVnpayUrl(principal, orderId, clientIp(request));
+        return paymentService.createVnpayUrl(principal, orderId, purpose, clientIp(request));
     }
 
     /**
@@ -65,6 +68,9 @@ public class PaymentController {
         if (result.vnpResponseCode() != null) {
             target.queryParam("code", result.vnpResponseCode());
         }
+        if (result.purpose() != null) {
+            target.queryParam("purpose", result.purpose());   // ORDER | SURCHARGE: trang kết quả biết khách vừa trả tiền gì
+        }
         return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(target.build().toUriString())).build();
     }
 
@@ -78,11 +84,9 @@ public class PaymentController {
         return Map.of("RspCode", result.rspCode(), "Message", result.message());
     }
 
+    /** IP thật của khách: server.forward-headers-strategy=native đã đọc X-Forwarded-For từ proxy tin cậy (không giả mạo được). */
     private String clientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        String ip = (forwarded != null && !forwarded.isBlank())
-                ? forwarded.split(",")[0].trim()
-                : request.getRemoteAddr();
+        String ip = request.getRemoteAddr();
         return ("0:0:0:0:0:0:0:1".equals(ip) || "::1".equals(ip)) ? "127.0.0.1" : ip;
     }
 }
