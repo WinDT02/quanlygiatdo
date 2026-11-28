@@ -38,5 +38,5 @@ out/
 
 ### Bí mật: không bao giờ đẩy lên GitHub ###
 .env
-.env
-!.env
+.env.*
+!.env.example
