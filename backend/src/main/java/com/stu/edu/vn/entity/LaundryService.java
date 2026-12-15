@@ -34,6 +34,13 @@ public class LaundryService extends BaseEntity {
     @Builder.Default
     private String unit = "kg";
 
+    /**
+     * Số kg tối đa đã gồm trong giá gói (ví dụ gói 6 kg = 6). Null = dịch vụ không tính theo kg (giặt giày, chăn...).
+     * Khách được chỉnh số kg ước tính; phần vượt số này tính thêm theo phí mỗi kg.
+     */
+    @Column(name = "max_kg")
+    private Integer maxKg;
+
     @Column(name = "description", columnDefinition = "TEXT")
     private String description;
 

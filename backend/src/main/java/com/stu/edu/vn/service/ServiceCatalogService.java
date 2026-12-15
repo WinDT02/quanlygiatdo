@@ -1,15 +1,19 @@
 package com.stu.edu.vn.service;
 
+import com.stu.edu.vn.dto.BestSellerResponse;
 import com.stu.edu.vn.dto.ServiceRequest;
 import com.stu.edu.vn.dto.ServiceResponse;
 import com.stu.edu.vn.entity.LaundryService;
+import com.stu.edu.vn.entity.enums.OrderStatus;
 import com.stu.edu.vn.entity.enums.ServiceStatus;
 import com.stu.edu.vn.exception.ResourceNotFoundException;
 import com.stu.edu.vn.repository.LaundryServiceRepository;
+import com.stu.edu.vn.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /** Danh mục dịch vụ giặt (entity LaundryService, bảng "services"). */
@@ -18,6 +22,27 @@ import java.util.List;
 public class ServiceCatalogService {
 
     private final LaundryServiceRepository repository;
+    private final OrderRepository orderRepository;
+
+    /**
+     * Gói bán chạy (công khai, cho trang chủ): xếp theo số đơn không bị hủy trong {@code days} ngày gần nhất,
+     * chỉ lấy các gói đang bán. Không lộ doanh thu, chỉ có số đơn.
+     */
+    @Transactional(readOnly = true)
+    public List<BestSellerResponse> bestSellers(int days, int limit) {
+        int safeDays = Math.min(Math.max(days, 7), 365);
+        int safeLimit = Math.min(Math.max(limit, 1), 10);
+        LocalDateTime now = LocalDateTime.now();
+        java.util.Set<Long> activeIds = repository.findByStatusOrderByIdAsc(ServiceStatus.ACTIVE).stream()
+                .map(LaundryService::getId)
+                .collect(java.util.stream.Collectors.toSet());
+        return orderRepository.findServiceUsage(OrderStatus.CANCELLED, now.minusDays(safeDays), now.plusMinutes(1)).stream()
+                .filter(row -> activeIds.contains(row.getServiceId()))
+                .limit(safeLimit)
+                .map(row -> new BestSellerResponse(row.getServiceId(), row.getServiceName(),
+                        row.getOrderCount() != null ? row.getOrderCount() : 0L))
+                .toList();
+    }
 
     @Transactional(readOnly = true)
     public List<ServiceResponse> list(boolean includeInactive) {
@@ -43,6 +68,7 @@ public class ServiceCatalogService {
                 .name(request.name().trim())
                 .price(request.price())
                 .unit(request.unit().trim())
+                .maxKg(request.maxKg())
                 .description(blankToNull(request.description()))
                 .imageUrl(blankToNull(request.imageUrl()))
                 .status(request.status() != null ? request.status() : ServiceStatus.ACTIVE)
@@ -60,6 +86,7 @@ public class ServiceCatalogService {
         service.setName(request.name().trim());
         service.setPrice(request.price());
         service.setUnit(request.unit().trim());
+        service.setMaxKg(request.maxKg());
         service.setDescription(blankToNull(request.description()));
         service.setImageUrl(blankToNull(request.imageUrl()));
         if (request.status() != null) {

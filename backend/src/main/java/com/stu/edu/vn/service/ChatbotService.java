@@ -204,6 +204,9 @@ public class ChatbotService {
     }
 
     private String itemText(OrderItemResponse item) {
+        if (item.declaredKg() != null) {
+            return item.serviceName() + " (" + item.declaredKg() + " kg)";
+        }
         return item.serviceName() + " × " + plain(item.quantity()) + (item.unit() != null ? " " + item.unit() : "");
     }
 
@@ -211,7 +214,7 @@ public class ChatbotService {
         return switch (status) {
             case "PENDING" -> "Chờ xác nhận";
             case "PROCESSING" -> "Đang xử lý";
-            case "WASHING" -> "Đang giặt";
+            case "DELIVERING" -> "Đang giao";
             case "COMPLETED" -> "Đã hoàn thành";
             case "CANCELLED" -> "Đã hủy";
             default -> status;
@@ -229,8 +232,9 @@ public class ChatbotService {
     private String statusHint(OrderResponse o) {
         return switch (o.status()) {
             case "PENDING" -> "Tiệm sẽ sớm xác nhận đơn của bạn. Bạn có thể hủy đơn khi đơn còn ở trạng thái này.";
-            case "PROCESSING" -> "Đơn đã được tiếp nhận và đang được chuẩn bị giặt.";
-            case "WASHING" -> "Đồ của bạn đang được giặt, sấy và gấp gọn.";
+            case "PROCESSING" -> "Tiệm đã nhận đồ và đang giặt, sấy, gấp gọn cho bạn.";
+            case "DELIVERING" -> "Đồ đã giặt xong, shipper đang mang tới cho bạn"
+                    + (o.shipperName() != null ? " (" + o.shipperName() + (o.shipperPhone() != null ? ", " + o.shipperPhone() : "") + ")" : "") + ".";
             case "COMPLETED" -> "Đơn đã hoàn thành. Cảm ơn bạn đã sử dụng dịch vụ!";
             case "CANCELLED" -> "PAID".equals(o.paymentStatus())
                     ? "Đơn này đã thanh toán. Cửa hàng sẽ liên hệ với bạn để hoàn lại số tiền đã thanh toán."

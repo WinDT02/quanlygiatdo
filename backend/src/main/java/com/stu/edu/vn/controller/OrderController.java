@@ -1,6 +1,9 @@
 package com.stu.edu.vn.controller;
 
 import com.stu.edu.vn.dto.AssignEmployeeRequest;
+import com.stu.edu.vn.dto.AssignShipperRequest;
+import com.stu.edu.vn.dto.DeliveryPhotoResponse;
+import com.stu.edu.vn.dto.EmployeeResponse;
 import com.stu.edu.vn.dto.CreateOrderRequest;
 import com.stu.edu.vn.dto.CreateWalkInOrderRequest;
 import com.stu.edu.vn.dto.OrderResponse;
@@ -9,6 +12,7 @@ import com.stu.edu.vn.dto.UpdateOrderStatusRequest;
 import com.stu.edu.vn.dto.UpdateOverweightRequest;
 import com.stu.edu.vn.entity.enums.OrderStatus;
 import com.stu.edu.vn.security.UserPrincipal;
+import com.stu.edu.vn.service.EmployeeService;
 import com.stu.edu.vn.service.OrderService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +29,7 @@ import java.util.List;
 public class OrderController {
 
     private final OrderService orderService;
+    private final EmployeeService employeeService;
 
     @PostMapping
     public ResponseEntity<OrderResponse> create(@AuthenticationPrincipal UserPrincipal principal,
@@ -56,6 +61,12 @@ public class OrderController {
                                             @RequestParam(defaultValue = "0") int page,
                                             @RequestParam(defaultValue = "20") int size) {
         return orderService.search(status, keyword, page, size);
+    }
+
+    /** ADMIN / EMPLOYEE: danh sách shipper đang hoạt động để giao đơn. */
+    @GetMapping("/shippers")
+    public List<EmployeeResponse> shippers() {
+        return employeeService.activeShippers();
     }
 
     @GetMapping("/my-orders")
@@ -108,6 +119,20 @@ public class OrderController {
                                 @PathVariable Long id,
                                 @Valid @RequestBody AssignEmployeeRequest request) {
         return orderService.assignEmployee(principal, id, request);
+    }
+
+    /** ADMIN / EMPLOYEE giao đơn cho shipper (tới lấy đồ và/hoặc giao trả). */
+    @PutMapping("/{id}/shipper")
+    public OrderResponse assignShipper(@AuthenticationPrincipal UserPrincipal principal,
+                                       @PathVariable Long id,
+                                       @Valid @RequestBody AssignShipperRequest request) {
+        return orderService.assignShipper(principal, id, request);
+    }
+
+    /** Ảnh shipper chụp lúc bàn giao (khách: đơn của mình; shipper: đơn được giao; ADMIN / EMPLOYEE: mọi đơn). */
+    @GetMapping("/{id}/delivery-photo")
+    public DeliveryPhotoResponse deliveryPhoto(@AuthenticationPrincipal UserPrincipal principal, @PathVariable Long id) {
+        return orderService.getDeliveryPhoto(principal, id);
     }
 
     @PutMapping("/{id}/cancel")

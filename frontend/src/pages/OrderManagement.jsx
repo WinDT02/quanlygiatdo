@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Banknote, ClipboardList, Eye, Loader2, Plus, RefreshCw, Search, Store, X } from 'lucide-react';
+import { Banknote, Bike, ClipboardList, Eye, Loader2, Plus, RefreshCw, Search, Store, X } from 'lucide-react';
 import { markOrderPaid, searchOrders, updateOrderStatus } from '../api/adminApi';
 import { getErrorMessage } from '../api/axiosClient';
-import { ORDER_STATUS } from '../config/orders';
+import { ORDER_STATUS, itemLabel } from '../config/orders';
 import useDebounce from '../hooks/useDebounce';
 import { formatDateTime, formatVND } from '../utils/format';
 import { Alert, useToast } from '../components/common/Toast';
@@ -13,15 +13,27 @@ import AdminOrderModal from '../components/admin/AdminOrderModal';
 import WalkInOrderModal from '../components/admin/WalkInOrderModal';
 import Pagination from '../components/admin/Pagination';
 
-const FILTERS = ['ALL', 'PENDING', 'PROCESSING', 'WASHING', 'COMPLETED', 'CANCELLED'];
+const FILTERS = ['ALL', 'PENDING', 'PROCESSING', 'DELIVERING', 'COMPLETED', 'CANCELLED'];
 const PAGE_SIZE = 10;
 
-/** Bước kế tiếp thông thường của mỗi trạng thái = nút một chạm chính của một dòng. */
-const QUICK_ACTION = {
-  PENDING: { to: 'PROCESSING', label: 'Xác nhận' },
-  PROCESSING: { to: 'WASHING', label: 'Bắt đầu giặt' },
-  WASHING: { to: 'COMPLETED', label: 'Hoàn thành' },
-};
+/**
+ * Bước kế tiếp thông thường của một đơn = nút một chạm chính của dòng.
+ * Đang xử lý (giặt) xong: đơn có shipper thì chuyển "Đang giao"; đơn khách tự tới tiệm thì "Khách đã nhận";
+ * đơn cần giao mà chưa có shipper thì mở chi tiết để chọn shipper. Đang giao: shipper tự bấm giao thành công.
+ */
+function quickAction(order) {
+  switch (order.status) {
+    case 'PENDING':
+      return { to: 'PROCESSING', label: 'Đã nhận đồ' };
+    case 'PROCESSING':
+      if (order.shipperId) return { to: 'DELIVERING', label: 'Giặt xong · đi giao' };
+      if (order.deliveryMethod === 'PICKUP') return { open: true, label: 'Chọn shipper' };
+      return { to: 'COMPLETED', label: 'Khách đã nhận' };
+    default:
+      return null;
+  }
+}
+const CANCELLABLE = ['PENDING', 'PROCESSING', 'DELIVERING'];
 
 export default function OrderManagement() {
   const toast = useToast();
@@ -174,7 +186,7 @@ export default function OrderManagement() {
             </thead>
             <tbody className="divide-y divide-gray-100">
               {data.content.map((order) => {
-                const quick = QUICK_ACTION[order.status];
+                const quick = quickAction(order);
                 const busy = busyId === order.id;
                 return (
                   <tr key={order.id} className="hover:bg-gray-50/60">
@@ -190,8 +202,13 @@ export default function OrderManagement() {
                       <p className="text-xs text-gray-500">{order.customerPhone || '—'}</p>
                     </td>
                     <td className="max-w-[16rem] px-4 py-3 align-top text-gray-600">
-                      <p className="truncate">{order.items.map((i) => `${i.serviceName} × ${i.quantity}`).join(', ')}</p>
+                      <p className="truncate">{order.items.map(itemLabel).join(', ')}</p>
                       {order.employeeName && <p className="text-xs text-gray-400">NV: {order.employeeName}</p>}
+                      {order.shipperName ? (
+                        <p className="flex items-center gap-1 text-xs text-indigo-600"><Bike className="h-3 w-3" /> {order.shipperName}</p>
+                      ) : (
+                        order.deliveryMethod === 'PICKUP' && CANCELLABLE.includes(order.status) && <p className="text-xs font-medium text-amber-600">Chưa giao shipper</p>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right align-top font-semibold text-blue-700">{formatVND(order.totalAmount)}</td>
                     <td className="px-4 py-3 align-top"><PaymentStatusBadge status={order.paymentStatus} orderStatus={order.status} refundedAt={order.refundedAt} /></td>
@@ -199,7 +216,7 @@ export default function OrderManagement() {
                     <td className="px-4 py-3 align-top">
                       <div className="flex flex-wrap items-center justify-end gap-1.5">
                         {quick && (
-                          <button type="button" disabled={busy} onClick={() => (quick.to === 'COMPLETED' && order.paymentStatus === 'UNPAID' ? setCompleteTarget(order) : changeStatus(order, quick.to))} className="flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60">
+                          <button type="button" disabled={busy} onClick={() => (quick.open ? setSelectedId(order.id) : quick.to === 'COMPLETED' && order.paymentStatus === 'UNPAID' ? setCompleteTarget(order) : changeStatus(order, quick.to))} className="flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60">
                             {busy && <Loader2 className="h-3 w-3 animate-spin" />} {quick.label}
                           </button>
                         )}
@@ -208,7 +225,7 @@ export default function OrderManagement() {
                             <Banknote className="h-3.5 w-3.5" /> Thu tiền
                           </button>
                         )}
-                        {quick && (
+                        {CANCELLABLE.includes(order.status) && (
                           <button type="button" disabled={busy} onClick={() => setCancelTarget(order)} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-60">Hủy</button>
                         )}
                         <button type="button" onClick={() => setSelectedId(order.id)} className="rounded-lg border border-gray-300 p-1.5 text-gray-600 hover:bg-gray-50" aria-label={`Xem chi tiết đơn ${order.id}`} title="Chi tiết">

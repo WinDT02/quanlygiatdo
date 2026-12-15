@@ -2,6 +2,8 @@ package com.stu.edu.vn.dto;
 
 import com.stu.edu.vn.entity.enums.ServiceStatus;
 import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -23,6 +25,11 @@ public record ServiceRequest(
         @NotBlank(message = "Đơn vị tính không được để trống")
         @Size(max = 50, message = "Đơn vị tính tối đa 50 ký tự")
         String unit,                 // kg | cái
+
+        /** Số kg tối đa gồm trong giá gói (gói tính theo kg). Để trống với dịch vụ tính theo cái/đôi. */
+        @Min(value = 1, message = "Số kg của gói phải từ 1 trở lên")
+        @Max(value = 50, message = "Số kg của gói tối đa 50")
+        Integer maxKg,
 
         String description,
 

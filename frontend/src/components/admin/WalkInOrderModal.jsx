@@ -3,6 +3,7 @@ import { Loader2, Minus, Plus, Store } from 'lucide-react';
 import { createWalkInOrder } from '../../api/adminApi';
 import { fetchServices } from '../../api/laundryApi';
 import { getErrorMessage } from '../../api/axiosClient';
+import { OVERWEIGHT_FEE_PER_KG } from '../../config/orders';
 import { formatVND } from '../../utils/format';
 import Modal from '../common/Modal';
 import { Alert } from '../common/Toast';
@@ -21,7 +22,7 @@ export default function WalkInOrderModal({ onClose, onCreated }) {
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ customerName: '', phone: '', note: '', paidNow: true });
-  const [quantities, setQuantities] = useState({}); // { [serviceId]: số lượng }
+  const [quantities, setQuantities] = useState({}); // { [serviceId]: số lượng, hoặc số kg cân được với gói tính theo kg }
   const [errors, setErrors] = useState({});
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -38,9 +39,13 @@ export default function WalkInOrderModal({ onClose, onCreated }) {
   }, []);
 
   const selected = useMemo(() => services.filter((s) => (quantities[s.id] ?? 0) > 0), [services, quantities]);
-  const total = selected.reduce((sum, s) => sum + Number(s.price) * quantities[s.id], 0);
+  // gói theo kg: giá gói + kg vượt sức chứa x phí mỗi kg (cùng công thức với server)
+  const lineTotal = (s) => (s.maxKg ? Number(s.price) + Math.max(0, quantities[s.id] - s.maxKg) * OVERWEIGHT_FEE_PER_KG : Number(s.price) * quantities[s.id]);
+  const total = selected.reduce((sum, s) => sum + lineTotal(s), 0);
 
   const setQty = (id, next) => setQuantities((q) => ({ ...q, [id]: Math.max(0, Math.min(1000, next)) }));
+  // bấm + lần đầu ở gói theo kg thì nhảy thẳng tới sức chứa của gói (thường cân xong mới chỉnh lại)
+  const increase = (s, qty) => setQty(s.id, s.maxKg && qty === 0 ? s.maxKg : qty + 1);
   const update = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
 
   const validate = () => {
@@ -63,7 +68,9 @@ export default function WalkInOrderModal({ onClose, onCreated }) {
         phone: form.phone.trim(),
         note: form.note.trim() || null,
         paidNow: form.paidNow,
-        items: selected.map((s) => ({ serviceId: s.id, quantity: quantities[s.id] })),
+        items: selected.map((s) => (s.maxKg
+          ? { serviceId: s.id, quantity: 1, kg: Math.min(quantities[s.id], 50) }
+          : { serviceId: s.id, quantity: quantities[s.id] })),
       });
       onCreated(order);
     } catch (err) {
@@ -111,12 +118,12 @@ export default function WalkInOrderModal({ onClose, onCreated }) {
                     <ServiceIcon service={s} size="sm" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-gray-900">{s.name}</p>
-                      <p className="text-xs text-gray-500">{formatVND(s.price)} / {s.unit}</p>
+                      <p className="text-xs text-gray-500">{formatVND(s.price)} / {s.unit}{s.maxKg ? ` · gồm ${s.maxKg} kg (đếm theo kg cân được)` : ''}</p>
                     </div>
                     <div className="flex items-center gap-1">
                       <button type="button" aria-label={`Bớt ${s.name}`} onClick={() => setQty(s.id, qty - 1)} disabled={qty === 0} className="rounded-md border border-gray-300 p-1 text-gray-600 hover:bg-gray-50 disabled:opacity-40"><Minus className="h-3.5 w-3.5" /></button>
-                      <span className="w-7 text-center text-sm font-semibold">{qty}</span>
-                      <button type="button" aria-label={`Thêm ${s.name}`} onClick={() => setQty(s.id, qty + 1)} className="rounded-md border border-gray-300 p-1 text-gray-600 hover:bg-gray-50"><Plus className="h-3.5 w-3.5" /></button>
+                      <span className="w-10 text-center text-sm font-semibold">{qty}{s.maxKg ? ' kg' : ''}</span>
+                      <button type="button" aria-label={`Thêm ${s.name}`} onClick={() => increase(s, qty)} className="rounded-md border border-gray-300 p-1 text-gray-600 hover:bg-gray-50"><Plus className="h-3.5 w-3.5" /></button>
                     </div>
                   </li>
                 );

@@ -33,6 +33,13 @@ public record OrderResponse(
         String customerName,
         String customerPhone,
         String employeeName,
+        Long shipperId,                  // id nhân viên (employees.id) của shipper được giao đơn
+        String shipperName,
+        String shipperPhone,
+        BigDecimal collectedAmount,      // tiền shipper đã thu của khách lúc giao (null = không thu)
+        LocalDateTime handoverConfirmedAt, // quản lý đã xác nhận nhận bàn giao từ shipper
+        boolean hasDeliveryPhoto,        // có ảnh bàn giao (xem qua GET /api/orders/{id}/delivery-photo)
+        BigDecimal amountDue,            // tiền khách còn phải trả (đơn chưa trả + phụ thu chưa trả), shipper thu khi giao
         List<OrderItemResponse> items
 ) {
     /** Phải gọi khi session Hibernate còn mở (bên trong phương thức service có @Transactional). */
@@ -64,6 +71,13 @@ public record OrderResponse(
                 o.getCustomer().getUser().getFullName(),
                 o.getCustomer().getPhone(),
                 o.getEmployee() != null ? o.getEmployee().getUser().getFullName() : null,
+                o.getShipper() != null ? o.getShipper().getId() : null,
+                o.getShipper() != null ? o.getShipper().getUser().getFullName() : null,
+                o.getShipper() != null ? o.getShipper().getPhone() : null,
+                o.getCollectedAmount(),
+                o.getHandoverConfirmedAt(),
+                o.getDeliveryAt() != null,       // chỉ shipper giao xong mới ghi deliveryAt, và luôn kèm ảnh
+                o.calculateAmountDue(),
                 o.getItems().stream().map(OrderItemResponse::from).toList());
     }
 }

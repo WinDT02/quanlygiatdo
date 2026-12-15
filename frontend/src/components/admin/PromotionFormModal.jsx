@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { createPromotion, updatePromotion } from '../../api/adminApi';
+import { useEffect, useState } from 'react';
+import { createPromotion, fetchAllServices, updatePromotion } from '../../api/adminApi';
 import { getErrorMessage } from '../../api/axiosClient';
 import { toBackendDateTime, toDateTimeLocalValue } from '../../utils/format';
 import Modal from '../common/Modal';
@@ -27,7 +27,15 @@ export default function PromotionFormModal({ promotion, onClose, onSaved }) {
     startDate: promotion ? localValue(promotion.startDate) : toDateTimeLocalValue(now),
     endDate: promotion ? localValue(promotion.endDate) : toDateTimeLocalValue(inThirtyDays),
     active: promotion?.active ?? true,
+    serviceIds: promotion?.serviceIds ?? [], // rỗng = áp dụng mọi gói
   });
+  const [services, setServices] = useState([]);
+  useEffect(() => {
+    fetchAllServices().then(setServices).catch(() => setServices([]));
+  }, []);
+  const allServices = form.serviceIds.length === 0;
+  const toggleService = (id) =>
+    setForm((f) => ({ ...f, serviceIds: f.serviceIds.includes(id) ? f.serviceIds.filter((x) => x !== id) : [...f.serviceIds, id] }));
   const [errors, setErrors] = useState({});
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -65,6 +73,7 @@ export default function PromotionFormModal({ promotion, onClose, onSaved }) {
       startDate: toBackendDateTime(form.startDate),
       endDate: toBackendDateTime(form.endDate),
       active: form.active,
+      serviceIds: form.serviceIds,
     };
     setSaving(true);
     try {
@@ -145,6 +154,23 @@ export default function PromotionFormModal({ promotion, onClose, onSaved }) {
             </select>
           </label>
         </div>
+
+        <fieldset className="rounded-xl border border-gray-200 p-3">
+          <legend className="px-1 text-sm font-medium text-gray-700">Áp dụng cho gói</legend>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={allServices} onChange={() => setForm((f) => ({ ...f, serviceIds: [] }))} className="h-4 w-4 rounded border-gray-300" />
+            <span className="font-medium text-gray-900">Mọi gói</span>
+          </label>
+          <p className="mt-1 text-xs text-gray-500">Hoặc chọn từng gói: tiền giảm chỉ tính trên các gói được chọn, và khách được gợi ý mã khi chọn đúng gói đó.</p>
+          <div className="mt-2 grid max-h-44 gap-1 overflow-y-auto sm:grid-cols-2">
+            {services.map((sv) => (
+              <label key={sv.id} className={`flex items-center gap-2 rounded-lg px-2 py-1 text-sm ${form.serviceIds.includes(sv.id) ? 'bg-blue-50 text-blue-800' : 'text-gray-700'}`}>
+                <input type="checkbox" checked={form.serviceIds.includes(sv.id)} onChange={() => toggleService(sv.id)} className="h-4 w-4 rounded border-gray-300" />
+                <span className="truncate">{sv.name}{sv.status === 'INACTIVE' ? ' (ngừng)' : ''}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
 
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} disabled={saving} className="rounded-lg px-4 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-100">Hủy</button>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Banknote, CheckCircle2, RotateCcw, Loader2, MapPin, MessageSquareText, Phone, Scale, Truck, User, UserCheck } from 'lucide-react';
-import { assignOrderEmployee, fetchEmployees, markOrderPaid, markOrderRefunded, markSurchargePaid, setOrderOverweight, updateOrderStatus } from '../../api/adminApi';
+import { Banknote, Bike, CheckCircle2, RotateCcw, Loader2, MapPin, MessageSquareText, Phone, Scale, Truck, User, UserCheck } from 'lucide-react';
+import { assignOrderEmployee, assignOrderShipper, fetchEmployees, fetchShippers, markOrderPaid, markOrderRefunded, markSurchargePaid, setOrderOverweight, updateOrderStatus } from '../../api/adminApi';
 import { getErrorMessage } from '../../api/axiosClient';
 import { useAuth } from '../../context/AuthContext';
 import { DELIVERY_LABELS, ORDER_STATUS, OVERWEIGHT_FEE_PER_KG } from '../../config/orders';
@@ -8,12 +8,13 @@ import { formatDateTime, formatVND } from '../../utils/format';
 import Modal from '../common/Modal';
 import { Alert, useToast } from '../common/Toast';
 import { OrderStatusBadge, PaymentStatusBadge } from '../orders/Badges';
+import DeliveryInfo from '../orders/DeliveryInfo';
 
 /** Cùng máy trạng thái với OrderStatus.canTransitionTo của backend. */
 export const NEXT_STATUSES = {
   PENDING: ['PROCESSING', 'CANCELLED'],
-  PROCESSING: ['WASHING', 'COMPLETED', 'CANCELLED'],
-  WASHING: ['COMPLETED', 'CANCELLED'],
+  PROCESSING: ['DELIVERING', 'COMPLETED', 'CANCELLED'],
+  DELIVERING: ['COMPLETED', 'PROCESSING', 'CANCELLED'],
   COMPLETED: [],
   CANCELLED: [],
 };
@@ -45,18 +46,37 @@ export default function AdminOrderModal({ order, onClose, onUpdated }) {
   // Phụ thu vượt cân: nhập số ký vượt gói sau khi cân đồ (chỉ sửa được khi đơn chưa xong/hủy và chưa thu phụ thu)
   const surcharge = Number(order.surchargeAmount ?? 0);
   const surchargeDue = surcharge > 0 && !order.surchargePaidAt && order.status !== 'CANCELLED';
-  const canEditOverweight = ['PENDING', 'PROCESSING', 'WASHING'].includes(order.status) && !order.surchargePaidAt;
+  const canEditOverweight = ['PENDING', 'PROCESSING', 'DELIVERING'].includes(order.status) && !order.surchargePaidAt;
+  const declaredKg = order.items.reduce((sum, i) => sum + (i.declaredKg ?? 0), 0); // tổng kg khách khai, để so khi cân
   const [overweight, setOverweight] = useState(String(order.overweightKg ?? 0));
   const overweightValue = overweight === '' ? NaN : Number(overweight);
   const overweightValid = Number.isInteger(overweightValue) && overweightValue >= 0 && overweightValue <= 100;
   // tiền mặt cần thu khi trả đồ: tiền đơn (nếu chưa thanh toán) + phụ thu (nếu chưa thu)
   const cashDue = (canCollect ? Number(order.totalAmount) : 0) + (surchargeDue ? surcharge : 0);
 
+  // shipper: ADMIN và EMPLOYEE đều giao đơn cho shipper được, khi đơn chưa xong
+  const canAssignShipper = allowed.length > 0;
+  const [shippers, setShippers] = useState([]);
+  const [shipperId, setShipperId] = useState(order.shipperId ? String(order.shipperId) : '');
+  useEffect(() => {
+    if (!canAssignShipper) return undefined;
+    let cancelled = false;
+    fetchShippers()
+      .then((list) => !cancelled && setShippers(list))
+      .catch(() => !cancelled && setShippers([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [canAssignShipper]);
+  useEffect(() => {
+    setShipperId(order.shipperId ? String(order.shipperId) : '');
+  }, [order.shipperId]);
+
   useEffect(() => {
     if (!canAssign) return undefined;
     let cancelled = false;
     fetchEmployees('ACTIVE')
-      .then((list) => !cancelled && setEmployees(list))
+      .then((list) => !cancelled && setEmployees(list.filter((e) => e.role !== 'SHIPPER')))
       .catch((e) => !cancelled && setError(getErrorMessage(e)));
     return () => {
       cancelled = true;
@@ -105,7 +125,6 @@ export default function AdminOrderModal({ order, onClose, onUpdated }) {
             <Truck className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
             <div>
               <p className="font-medium text-gray-900">{DELIVERY_LABELS[order.deliveryMethod] ?? order.deliveryMethod}</p>
-              {order.pickupAt && <p className="text-gray-500">Hẹn lấy: {formatDateTime(order.pickupAt)}</p>}
             </div>
           </div>
           <p className="flex gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />{order.address}</p>
@@ -129,8 +148,11 @@ export default function AdminOrderModal({ order, onClose, onUpdated }) {
             <tbody className="divide-y divide-gray-100">
               {order.items.map((item) => (
                 <tr key={item.id}>
-                  <td className="px-3 py-2 text-gray-900">{item.serviceName}</td>
-                  <td className="px-3 py-2 text-right">{item.quantity} {item.unit}</td>
+                  <td className="px-3 py-2 text-gray-900">
+                    {item.serviceName}
+                    {Number(item.extraFee) > 0 && <span className="block text-xs text-amber-700">+ {formatVND(item.extraFee)} kg khai vượt gói</span>}
+                  </td>
+                  <td className="px-3 py-2 text-right">{item.declaredKg != null ? `${item.declaredKg} kg (gói ${item.maxKg ?? '?'} kg)` : `${item.quantity} ${item.unit}`}</td>
                   <td className="hidden px-3 py-2 text-right text-gray-500 sm:table-cell">{formatVND(item.unitPrice)}</td>
                   <td className="px-3 py-2 text-right font-medium">{formatVND(item.lineTotal)}</td>
                 </tr>
@@ -191,6 +213,8 @@ export default function AdminOrderModal({ order, onClose, onUpdated }) {
           )}
         </dl>
 
+        <DeliveryInfo order={order} showHandover />
+
         {canEditOverweight && (
           <div className="flex flex-wrap items-end gap-2 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
             <label className="text-sm font-medium text-gray-700">
@@ -214,6 +238,7 @@ export default function AdminOrderModal({ order, onClose, onUpdated }) {
               {busy === 'overweight' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Scale className="h-4 w-4" />} Lưu vượt cân
             </button>
             <p className="basis-full text-xs text-gray-500">
+              {declaredKg > 0 && <>Khách khai tổng <strong>{declaredKg} kg</strong>: chỉ nhập phần cân thực tế nặng hơn số này. </>}
               Làm tròn lên số nguyên, nhập 0 nếu không vượt. Phụ thu {formatVND(OVERWEIGHT_FEE_PER_KG)}/kg. Khách thấy khoản này trong đơn và chọn trả tiền mặt hoặc chuyển khoản VNPay (trả VNPay thì hệ thống tự ghi nhận).
               {overweightValid && overweightValue > 0 && <> Dự kiến: <strong>{formatVND(OVERWEIGHT_FEE_PER_KG * overweightValue)}</strong>.</>}
             </p>
@@ -231,18 +256,45 @@ export default function AdminOrderModal({ order, onClose, onUpdated }) {
               </label>
               <button
                 type="button"
-                disabled={busy !== null}
+                disabled={busy !== null || (nextStatus === 'DELIVERING' && !order.shipperId)}
                 onClick={() => run('status', () => updateOrderStatus(order.id, nextStatus, nextStatus === 'COMPLETED' && cashDue > 0 && cashCollected ? true : undefined), `Đơn #${order.id}: ${ORDER_STATUS[nextStatus].label}`)}
                 className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
               >
                 {busy === 'status' ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Cập nhật
               </button>
             </div>
+            {nextStatus === 'DELIVERING' && !order.shipperId && (
+              <p className="text-xs text-amber-700">Chọn shipper ở bên dưới trước, rồi mới chuyển sang "Đang giao".</p>
+            )}
+            {nextStatus === 'COMPLETED' && order.status === 'DELIVERING' && (
+              <p className="text-xs text-gray-500">Bình thường shipper tự bấm "Giao thành công" (kèm ảnh) trên trang của shipper.</p>
+            )}
             {nextStatus === 'COMPLETED' && cashDue > 0 && (
               <label className="flex items-center gap-2 text-sm text-gray-700">
                 <input type="checkbox" checked={cashCollected} onChange={(e) => setCashCollected(e.target.checked)} className="h-4 w-4 rounded border-gray-300" />
                 Khách đã trả tiền mặt ({formatVND(cashDue)}{surchargeDue ? ', gồm phụ thu vượt cân' : ''})
               </label>
+            )}
+
+            {canAssignShipper && (
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="text-sm font-medium text-gray-700">
+                  <span className="flex items-center gap-1"><Bike className="h-4 w-4" /> Shipper lấy / giao đồ</span>
+                  <select value={shipperId} onChange={(e) => setShipperId(e.target.value)} className="mt-1 block min-w-[12rem] rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm">
+                    <option value="">— Chọn shipper —</option>
+                    {shippers.map((sh) => <option key={sh.id} value={sh.id}>{sh.fullName}{sh.phone ? ` · ${sh.phone}` : ''}</option>)}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  disabled={!shipperId || busy !== null || Number(shipperId) === order.shipperId}
+                  onClick={() => run('shipper', () => assignOrderShipper(order.id, Number(shipperId)), 'Đã giao đơn cho shipper')}
+                  className="flex items-center gap-2 rounded-lg border border-indigo-600 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+                >
+                  {busy === 'shipper' && <Loader2 className="h-4 w-4 animate-spin" />} {order.shipperId ? 'Đổi shipper' : 'Giao shipper'}
+                </button>
+                {shippers.length === 0 && <p className="basis-full text-xs text-gray-400">Chưa có tài khoản shipper. Admin tạo trong trang Nhân viên (chọn vai trò Shipper).</p>}
+              </div>
             )}
 
             {canAssign && (

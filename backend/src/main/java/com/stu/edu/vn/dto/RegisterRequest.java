@@ -2,9 +2,9 @@ package com.stu.edu.vn.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+/** Đăng ký chỉ cần họ tên, email, mật khẩu. Số điện thoại / địa chỉ khách nhập lúc đặt đơn hoặc trong trang Hồ sơ. */
 public record RegisterRequest(
         @NotBlank(message = "Họ tên không được để trống")
         @Size(max = 255, message = "Họ tên tối đa 255 ký tự")
@@ -20,12 +20,6 @@ public record RegisterRequest(
         String password,
 
         @NotBlank(message = "Vui lòng nhập lại mật khẩu")
-        String confirmPassword,
-
-        @Pattern(regexp = "^$|^[0-9+\\-\\s]{8,20}$", message = "Số điện thoại không hợp lệ")
-        String phone,
-
-        @Size(max = 500, message = "Địa chỉ tối đa 500 ký tự")
-        String address
+        String confirmPassword
 ) {
 }

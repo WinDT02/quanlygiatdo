@@ -30,11 +30,21 @@ public class OrderItem extends BaseEntity {
     @Column(name = "quantity", nullable = false)
     private Integer quantity;
 
+    /** Số kg khách khai khi đặt gói tính theo kg (null với dịch vụ tính theo cái/đôi). */
+    @Column(name = "declared_kg")
+    private Integer declaredKg;
+
     /** Giá chụp lại từ database (không bao giờ từ client) tại thời điểm đặt đơn. */
     @Column(name = "unit_price", nullable = false, precision = 12, scale = 2)
     private BigDecimal unitPrice;
 
+    /** Tiền phần kg khai vượt sức chứa của gói, tính lúc đặt = (declaredKg - maxKg) x phí mỗi kg. */
+    @Column(name = "extra_fee", nullable = false, precision = 12, scale = 2)
+    @Builder.Default
+    private BigDecimal extraFee = BigDecimal.ZERO;
+
     public BigDecimal getLineTotal() {
-        return unitPrice.multiply(BigDecimal.valueOf(quantity));
+        BigDecimal extra = extraFee != null ? extraFee : BigDecimal.ZERO;
+        return unitPrice.multiply(BigDecimal.valueOf(quantity)).add(extra);
     }
 }

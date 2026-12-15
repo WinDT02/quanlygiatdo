@@ -53,7 +53,7 @@ public class ProfileService {
             customer.setPhone(phone);
             customer.setAddress(address);
             customerRepository.save(customer);
-        } else if (role == RoleName.EMPLOYEE) {
+        } else if (role == RoleName.EMPLOYEE || role == RoleName.SHIPPER) {
             Employee employee = employeeRepository.findByUserId(user.getId())
                     .orElseGet(() -> Employee.builder().user(user).build());
             employee.setPhone(phone);

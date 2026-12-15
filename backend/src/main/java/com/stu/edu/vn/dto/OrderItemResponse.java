@@ -11,6 +11,9 @@ public record OrderItemResponse(
         String unit,
         Integer quantity,
         BigDecimal unitPrice,   // giá chụp lại tại thời điểm đặt đơn
+        Integer declaredKg,     // số kg khách khai (gói tính theo kg), null với dịch vụ tính theo cái
+        Integer maxKg,          // sức chứa hiện tại của gói, để hiển thị "6/6 kg"
+        BigDecimal extraFee,    // tiền kg khai vượt sức chứa gói
         BigDecimal lineTotal
 ) {
     public static OrderItemResponse from(OrderItem item) {
@@ -21,6 +24,9 @@ public record OrderItemResponse(
                 item.getService().getUnit(),
                 item.getQuantity(),
                 item.getUnitPrice(),
+                item.getDeclaredKg(),
+                item.getService().getMaxKg(),
+                item.getExtraFee() != null ? item.getExtraFee() : BigDecimal.ZERO,
                 item.getLineTotal());
     }
 }

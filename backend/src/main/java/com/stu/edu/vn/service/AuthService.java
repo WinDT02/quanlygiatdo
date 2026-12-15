@@ -86,10 +86,9 @@ public class AuthService {
                 .verified(false)
                 .build());
 
+        // số điện thoại / địa chỉ không hỏi lúc đăng ký: khách nhập khi đặt đơn đầu tiên hoặc trong trang Hồ sơ
         Customer customer = customerRepository.save(Customer.builder()
                 .user(user)
-                .phone(blankToNull(request.phone()))
-                .address(blankToNull(request.address()))
                 .build());
 
         registrationVerificationService.issueOtp(user);

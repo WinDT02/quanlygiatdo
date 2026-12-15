@@ -2,13 +2,21 @@ package com.stu.edu.vn.service;
 
 import com.stu.edu.vn.dto.CheckPromotionRequest;
 import com.stu.edu.vn.dto.CheckPromotionResponse;
+import com.stu.edu.vn.dto.PromotionLine;
 import com.stu.edu.vn.dto.PromotionRequest;
 import com.stu.edu.vn.dto.PromotionResponse;
+import com.stu.edu.vn.dto.PromotionSuggestionResponse;
+import com.stu.edu.vn.entity.LaundryService;
 import com.stu.edu.vn.entity.Promotion;
 import com.stu.edu.vn.entity.enums.PromotionType;
 import com.stu.edu.vn.exception.BadRequestException;
 import com.stu.edu.vn.exception.ConflictException;
 import com.stu.edu.vn.exception.ResourceNotFoundException;
+import com.stu.edu.vn.entity.enums.OrderStatus;
+import com.stu.edu.vn.repository.CustomerRepository;
+import com.stu.edu.vn.repository.LaundryServiceRepository;
+import com.stu.edu.vn.repository.OrderRepository;
+import com.stu.edu.vn.security.UserPrincipal;
 import com.stu.edu.vn.repository.PromotionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -17,17 +25,29 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Nơi duy nhất quyết định một mã khuyến mãi có dùng được không và giảm bao nhiêu.
- * Dùng bởi API khuyến mãi VÀ OrderService, nên "kiểm tra" và "đặt đơn" không bao giờ mâu thuẫn nhau.
+ * Dùng bởi API khuyến mãi VÀ OrderService, nên "kiểm tra", "gợi ý" và "đặt đơn" không bao giờ mâu thuẫn nhau.
+ * <p>
+ * Mã có thể gắn với một số gói (bảng promotion_services). Khi đó tiền giảm chỉ tính trên các dòng đơn thuộc những gói
+ * đó; mã không gắn gói nào thì áp dụng cho cả đơn. Phí vận chuyển không bao giờ được giảm.
  */
 @Service
 @RequiredArgsConstructor
 public class PromotionService {
 
     private final PromotionRepository promotionRepository;
+    private final LaundryServiceRepository serviceRepository;
+    private final OrderRepository orderRepository;
+    private final CustomerRepository customerRepository;
 
     // ------------------------------------------------------------ phía công khai
 
@@ -65,19 +85,76 @@ public class PromotionService {
      * kết quả là {@code valid=false} kèm lý do.
      */
     @Transactional(readOnly = true)
-    public CheckPromotionResponse check(CheckPromotionRequest request) {
+    public CheckPromotionResponse check(CheckPromotionRequest request, UserPrincipal principal) {
         Promotion promotion;
         try {
             promotion = getUsableByCode(request.code());
         } catch (BadRequestException ex) {
             return CheckPromotionResponse.invalid(ex.getMessage());
         }
+        if (usedPromotionIds(principal).contains(promotion.getId())) {
+            return CheckPromotionResponse.invalid(alreadyUsedMessage(promotion));
+        }
 
-        BigDecimal discountAmount = request.subtotal() == null
-                ? null
-                : calculateDiscount(promotion, request.subtotal());
+        BigDecimal discountAmount = null;
+        if (request.lines() != null && !request.lines().isEmpty()) {
+            Map<Long, BigDecimal> amounts = toAmountMap(request.lines());
+            if (amounts.keySet().stream().noneMatch(promotion::appliesTo)) {
+                return CheckPromotionResponse.invalid("Mã " + promotion.getCode() + " chỉ áp dụng cho: "
+                        + String.join(", ", serviceNames(promotion)));
+            }
+            discountAmount = calculateDiscount(promotion, amounts);
+        } else if (request.subtotal() != null) {
+            discountAmount = percentOf(promotion, request.subtotal());
+        }
         return CheckPromotionResponse.valid(
                 promotion.getCode(), promotion.getTitle(), promotion.getDiscountPercent(), discountAmount);
+    }
+
+    /**
+     * Gợi ý mã cho giỏ hàng: mọi mã đang dùng được mà giảm được ít nhất một gói trong giỏ, đã tính sẵn tiền giảm,
+     * mã giảm nhiều nhất đứng đầu và được đánh dấu {@code best}.
+     */
+    @Transactional(readOnly = true)
+    public List<PromotionSuggestionResponse> suggest(List<PromotionLine> lines, UserPrincipal principal) {
+        if (lines == null || lines.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> used = usedPromotionIds(principal);   // mã khách đã dùng thì không gợi ý nữa
+        Map<Long, BigDecimal> amounts = toAmountMap(lines);
+        Map<Long, String> namesById = new LinkedHashMap<>();
+        serviceRepository.findAllById(amounts.keySet()).forEach(s -> namesById.put(s.getId(), s.getName()));
+
+        List<PromotionSuggestionResponse> result = new ArrayList<>();
+        for (Promotion promotion : promotionRepository.findUsableAt(LocalDateTime.now())) {
+            if (used.contains(promotion.getId())) {
+                continue;
+            }
+            List<String> applicable = amounts.keySet().stream()
+                    .filter(promotion::appliesTo)
+                    .map(id -> namesById.getOrDefault(id, "Gói #" + id))
+                    .toList();
+            if (applicable.isEmpty()) {
+                continue;
+            }
+            result.add(new PromotionSuggestionResponse(
+                    promotion.getCode(),
+                    promotion.getTitle(),
+                    promotion.getDescription(),
+                    promotion.getDiscountPercent(),
+                    calculateDiscount(promotion, amounts),
+                    promotion.getServices().isEmpty(),
+                    promotion.getServices().isEmpty() ? List.of() : applicable,
+                    false));
+        }
+        result.sort(Comparator.comparing(PromotionSuggestionResponse::discountAmount).reversed());
+        if (!result.isEmpty() && result.get(0).discountAmount().signum() > 0) {
+            PromotionSuggestionResponse first = result.get(0);
+            result.set(0, new PromotionSuggestionResponse(first.code(), first.title(), first.description(),
+                    first.discountPercent(), first.discountAmount(), first.allServices(),
+                    first.applicableServiceNames(), true));
+        }
+        return result;
     }
 
     // ------------------------------------------------- dùng chung với OrderService
@@ -105,11 +182,57 @@ public class PromotionService {
         return promotion;
     }
 
-    /** Phần trăm của tạm tính, làm tròn đến đồng, không bao giờ vượt quá tạm tính. Phí vận chuyển không được giảm. */
-    public BigDecimal calculateDiscount(Promotion promotion, BigDecimal subtotal) {
-        return subtotal.multiply(promotion.getDiscountPercent())
+    /**
+     * Tiền giảm cho một đơn: phần trăm của tổng thành tiền các dòng thuộc gói được áp dụng,
+     * làm tròn đến đồng, không vượt quá phần đó.
+     *
+     * @param amountByService thành tiền theo từng gói (serviceId -> tiền, đã gồm phần kg vượt)
+     */
+    public BigDecimal calculateDiscount(Promotion promotion, Map<Long, BigDecimal> amountByService) {
+        BigDecimal eligible = amountByService.entrySet().stream()
+                .filter(e -> promotion.appliesTo(e.getKey()))
+                .map(Map.Entry::getValue)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return percentOf(promotion, eligible);
+    }
+
+    /**
+     * Mỗi tài khoản dùng mỗi mã một lần: id các mã khách đang đăng nhập đã dùng ở đơn chưa bị hủy.
+     * Người không có hồ sơ khách (nhân viên...) hoặc chưa đăng nhập -> rỗng.
+     */
+    @Transactional(readOnly = true)
+    public Set<Long> usedPromotionIds(UserPrincipal principal) {
+        if (principal == null) {
+            return Set.of();
+        }
+        return customerRepository.findByUserId(principal.getId())
+                .map(c -> (Set<Long>) new LinkedHashSet<>(orderRepository.findUsedPromotionIds(c.getId(), OrderStatus.CANCELLED)))
+                .orElse(Set.of());
+    }
+
+    /** Ném lỗi khi khách đã dùng mã này ở một đơn chưa bị hủy (dùng lúc tạo đơn). */
+    public void requireNotUsedBy(Promotion promotion, Long customerId) {
+        if (orderRepository.findUsedPromotionIds(customerId, OrderStatus.CANCELLED).contains(promotion.getId())) {
+            throw new BadRequestException(alreadyUsedMessage(promotion));
+        }
+    }
+
+    private static String alreadyUsedMessage(Promotion promotion) {
+        return "Bạn đã dùng mã " + promotion.getCode() + " rồi. Mỗi tài khoản chỉ dùng mỗi mã một lần.";
+    }
+
+    /** Ném lỗi khi mã không giảm được gói nào trong đơn (dùng lúc tạo đơn). */
+    public void requireApplicable(Promotion promotion, Set<Long> serviceIds) {
+        if (serviceIds.stream().noneMatch(promotion::appliesTo)) {
+            throw new BadRequestException("Mã " + promotion.getCode() + " không áp dụng cho các gói trong đơn. Mã này dùng cho: "
+                    + String.join(", ", serviceNames(promotion)));
+        }
+    }
+
+    private BigDecimal percentOf(Promotion promotion, BigDecimal amount) {
+        return amount.multiply(promotion.getDiscountPercent())
                 .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP)
-                .min(subtotal);
+                .min(amount);
     }
 
     // ------------------------------------------------------------- CRUD của admin
@@ -132,6 +255,7 @@ public class PromotionService {
                 .startDate(request.startDate())
                 .endDate(request.endDate())
                 .active(request.active() == null || request.active())
+                .services(loadServices(request.serviceIds()))
                 .build();
         return PromotionResponse.from(promotionRepository.save(promotion), LocalDateTime.now());
     }
@@ -159,6 +283,10 @@ public class PromotionService {
         if (request.active() != null) {
             promotion.setActive(request.active());
         }
+        if (request.serviceIds() != null) {          // null = giữ nguyên danh sách gói; [] = áp dụng mọi gói
+            promotion.getServices().clear();
+            promotion.getServices().addAll(loadServices(request.serviceIds()));
+        }
         return PromotionResponse.from(promotion, LocalDateTime.now());
     }
 
@@ -173,6 +301,37 @@ public class PromotionService {
     private Promotion findById(Long id) {
         return promotionRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khuyến mãi"));
+    }
+
+    /** Danh sách gói admin chọn; id không tồn tại thì báo lỗi để admin biết chọn nhầm. */
+    private Set<LaundryService> loadServices(List<Long> serviceIds) {
+        Set<LaundryService> result = new LinkedHashSet<>();
+        if (serviceIds == null || serviceIds.isEmpty()) {
+            return result;
+        }
+        Set<Long> wanted = new LinkedHashSet<>(serviceIds);
+        List<LaundryService> found = serviceRepository.findAllById(wanted);
+        if (found.size() != wanted.size()) {
+            throw new BadRequestException("Có gói dịch vụ không tồn tại trong danh sách áp dụng");
+        }
+        found.stream().sorted(Comparator.comparing(LaundryService::getId)).forEach(result::add);
+        return result;
+    }
+
+    private static List<String> serviceNames(Promotion promotion) {
+        return promotion.getServices().stream()
+                .sorted(Comparator.comparing(LaundryService::getId))
+                .map(LaundryService::getName)
+                .toList();
+    }
+
+    /** Gộp các dòng cùng gói lại (serviceId -> tổng thành tiền). */
+    private static Map<Long, BigDecimal> toAmountMap(List<PromotionLine> lines) {
+        Map<Long, BigDecimal> amounts = new LinkedHashMap<>();
+        for (PromotionLine line : lines) {
+            amounts.merge(line.serviceId(), line.amount(), BigDecimal::add);
+        }
+        return amounts;
     }
 
     private void validatePeriod(PromotionRequest request) {

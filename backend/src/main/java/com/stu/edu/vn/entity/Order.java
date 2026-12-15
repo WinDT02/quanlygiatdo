@@ -43,6 +43,11 @@ public class Order extends BaseEntity {
     @JoinColumn(name = "employee_id")
     private Employee employee;
 
+    /** Shipper được giao đơn này: tới lấy đồ và/hoặc giao trả đồ (tài khoản vai trò SHIPPER). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "shipper_id")
+    private Employee shipper;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "promotion_id")
     private Promotion promotion;
@@ -71,8 +76,17 @@ public class Order extends BaseEntity {
     @Column(name = "pickup_at")
     private LocalDateTime pickupAt;
 
+    /** Lúc shipper bàn giao đồ cho khách thành công (kèm ảnh chụp, lưu ở cột delivery_photo). */
     @Column(name = "delivery_at")
     private LocalDateTime deliveryAt;
+
+    /** Số tiền shipper thu của khách lúc giao (tiền đơn chưa trả + phụ thu chưa trả). Null = không thu gì. */
+    @Column(name = "collected_amount", precision = 12, scale = 2)
+    private BigDecimal collectedAmount;
+
+    /** Lúc quản lý xác nhận đã nhận bàn giao (tiền + đơn) từ shipper. Null = thông báo còn chờ xem. */
+    @Column(name = "handover_confirmed_at")
+    private LocalDateTime handoverConfirmedAt;
 
     @Column(name = "subtotal_amount", nullable = false, precision = 12, scale = 2)
     @Builder.Default
@@ -137,6 +151,21 @@ public class Order extends BaseEntity {
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<OrderItem> items = new ArrayList<>();
+
+    /** Tiền khách còn phải trả: tiền đơn (khi chưa thanh toán) + phụ thu (khi có và chưa trả). Đơn đã hủy = 0. */
+    public BigDecimal calculateAmountDue() {
+        BigDecimal due = BigDecimal.ZERO;
+        if (status == OrderStatus.CANCELLED) {
+            return due;
+        }
+        if (paymentStatus == OrderPaymentStatus.UNPAID) {
+            due = due.add(totalAmount);
+        }
+        if (surchargeAmount != null && surchargeAmount.signum() > 0 && surchargePaidAt == null) {
+            due = due.add(surchargeAmount);
+        }
+        return due;
+    }
 
     /** Giữ cho hai phía của quan hệ luôn đồng bộ. */
     public void addItem(OrderItem item) {

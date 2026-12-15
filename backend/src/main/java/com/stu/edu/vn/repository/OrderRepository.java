@@ -6,6 +6,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -24,6 +25,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             "items", "items.service",
             "customer", "customer.user",
             "employee", "employee.user",
+            "shipper", "shipper.user",
             "promotion"})
     Optional<Order> findDetailedByIdAndDeletedFalse(Long id);
 
@@ -32,6 +34,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             "items", "items.service",
             "customer", "customer.user",
             "employee", "employee.user",
+            "shipper", "shipper.user",
             "promotion"})
     List<Order> findByCustomerIdAndDeletedFalseOrderByOrderedAtDescIdDesc(Long customerId);
 
@@ -42,7 +45,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
      * Ở đây chỉ nạp các quan hệ to-one: nếu nạp luôn tập items trong cùng một truy vấn thì
      * Hibernate phải phân trang trong bộ nhớ. Các dòng đơn được nạp sau đó bằng {@link #findWithItemsByIdIn}.
      */
-    @EntityGraph(attributePaths = {"customer", "customer.user", "employee", "employee.user", "promotion"})
+    @EntityGraph(attributePaths = {"customer", "customer.user", "employee", "employee.user", "shipper", "shipper.user", "promotion"})
     @Query(value = """
             select o from Order o join o.customer c join c.user u
             where o.deleted = false
@@ -77,6 +80,54 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             """)
     List<Order> findWithItemsByIdIn(@Param("ids") Collection<Long> ids);
 
+    // ------------------------------------------------------------------ khuyến mãi: mỗi tài khoản dùng mỗi mã một lần
+
+    /** Các mã khách này đã dùng ở những đơn chưa bị hủy (đơn hủy thì mã được dùng lại). */
+    @Query("""
+            select distinct o.promotion.id from Order o
+            where o.customer.id = :customerId and o.promotion is not null
+              and o.deleted = false and o.status <> :cancelled
+            """)
+    List<Long> findUsedPromotionIds(@Param("customerId") Long customerId, @Param("cancelled") OrderStatus cancelled);
+
+    // ------------------------------------------------------------------ shipper & bàn giao
+
+    /** Các đơn được giao cho một shipper, mới nhất trước. */
+    @EntityGraph(attributePaths = {
+            "items", "items.service",
+            "customer", "customer.user",
+            "employee", "employee.user",
+            "shipper", "shipper.user",
+            "promotion"})
+    List<Order> findByShipperIdAndDeletedFalseOrderByIdDesc(Long shipperId);
+
+    /** Shipper đã bàn giao nhưng quản lý chưa xác nhận (thông báo "đã thu tiền"), mới nhất trước. */
+    @EntityGraph(attributePaths = {
+            "items", "items.service",
+            "customer", "customer.user",
+            "employee", "employee.user",
+            "shipper", "shipper.user",
+            "promotion"})
+    @Query("""
+            select o from Order o
+            where o.deliveryAt is not null and o.handoverConfirmedAt is null and o.deleted = false
+            order by o.deliveryAt desc
+            """)
+    List<Order> findPendingHandovers();
+
+    long countByDeliveryAtIsNotNullAndHandoverConfirmedAtIsNullAndDeletedFalse();
+
+    /**
+     * Ảnh bàn giao nằm ở cột delivery_photo (MEDIUMTEXT) KHÔNG được ánh xạ vào entity Order,
+     * để danh sách đơn không phải tải ảnh. Chỉ đọc / ghi riêng qua hai câu SQL này.
+     */
+    @Modifying
+    @Query(value = "UPDATE orders SET delivery_photo = :photo WHERE id = :id", nativeQuery = true)
+    int updateDeliveryPhoto(@Param("id") Long id, @Param("photo") String photo);
+
+    @Query(value = "SELECT delivery_photo FROM orders WHERE id = :id", nativeQuery = true)
+    String findDeliveryPhoto(@Param("id") Long id);
+
     // ----------------------------------------------------------------- thống kê
 
     /** Tổng total_amount theo một trạng thái; null khi không có dòng nào. */
@@ -93,6 +144,62 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             where o.status = :status and o.deleted = false and o.orderedAt >= :from
             """)
     List<RevenueRow> findRevenueRows(@Param("status") OrderStatus status, @Param("from") LocalDateTime from);
+
+    /** (khách, ngày đặt) của mọi đơn không bị hủy: dùng để đếm khách mới / khách quay lại theo tháng. */
+    @Query("""
+            select o.customer.id as customerId, o.orderedAt as orderedAt
+            from Order o
+            where o.deleted = false and o.status <> :cancelled
+            """)
+    List<CustomerOrderRow> findCustomerOrderRows(@Param("cancelled") OrderStatus cancelled);
+
+    /** Doanh thu (đơn COMPLETED) trong khoảng [from, to). */
+    @Query("""
+            select o.orderedAt as orderedAt, (o.totalAmount + o.surchargeAmount) as totalAmount
+            from Order o
+            where o.status = :status and o.deleted = false and o.orderedAt >= :from and o.orderedAt < :to
+            """)
+    List<RevenueRow> findRevenueRowsBetween(@Param("status") OrderStatus status,
+                                            @Param("from") LocalDateTime from,
+                                            @Param("to") LocalDateTime to);
+
+    /** Mức dùng từng gói trong khoảng [from, to): số đơn, số lượng, tổng kg khai, thành tiền (đơn không bị hủy). */
+    @Query("""
+            select s.id as serviceId, s.name as serviceName, s.unit as unit,
+                   count(distinct o.id) as orderCount,
+                   sum(i.quantity) as quantity,
+                   sum(coalesce(i.declaredKg, 0)) as totalKg,
+                   sum(i.unitPrice * i.quantity + i.extraFee) as revenue
+            from OrderItem i join i.order o join i.service s
+            where o.deleted = false and o.status <> :cancelled and o.orderedAt >= :from and o.orderedAt < :to
+            group by s.id, s.name, s.unit
+            order by count(distinct o.id) desc, sum(i.unitPrice * i.quantity + i.extraFee) desc
+            """)
+    List<ServiceUsageRow> findServiceUsage(@Param("cancelled") OrderStatus cancelled,
+                                           @Param("from") LocalDateTime from,
+                                           @Param("to") LocalDateTime to);
+
+    interface CustomerOrderRow {
+        Long getCustomerId();
+
+        LocalDateTime getOrderedAt();
+    }
+
+    interface ServiceUsageRow {
+        Long getServiceId();
+
+        String getServiceName();
+
+        String getUnit();
+
+        Long getOrderCount();
+
+        Long getQuantity();
+
+        Long getTotalKg();
+
+        BigDecimal getRevenue();
+    }
 
     interface StatusCountRow {
         OrderStatus getStatus();

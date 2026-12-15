@@ -6,7 +6,7 @@ import Modal from '../common/Modal';
 import { Alert } from '../common/Toast';
 
 const METHODS = [
-  { value: 'COD', icon: Banknote, title: 'Tiền mặt (COD)', desc: 'Thanh toán tiền mặt khi nhận hàng / khi đến tiệm.' },
+  { value: 'COD', icon: Banknote, title: 'Tiền mặt (COD)', desc: 'Trả tiền mặt cho shipper khi nhận đồ / khi đến tiệm.' },
   { value: 'VNPAY', icon: CreditCard, title: 'Thanh toán online (VNPay)', desc: 'Chuyển sang cổng VNPay để thanh toán ngay bằng thẻ / QR / Internet Banking.' },
 ];
 
@@ -23,7 +23,7 @@ export default function OrderConfirmModal({ summary, submitting, error, onConfir
           <ul className="space-y-1">
             {summary.lines.map((line) => (
               <li key={line.id} className="flex justify-between gap-3">
-                <span className="text-gray-700">{line.name} × {line.quantity} {line.unit}</span>
+                <span className="text-gray-700">{line.label}</span>
                 <span className="shrink-0 font-medium">{formatVND(line.total)}</span>
               </li>
             ))}

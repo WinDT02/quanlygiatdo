@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Check, Copy, Loader2, Lock, LockOpen, Mail, MapPin, Pencil, Phone, Plus, Search, ShieldCheck, UserCheck, UserX, Users } from 'lucide-react';
+import { Bike, CalendarDays, Check, Copy, Loader2, Lock, LockOpen, Mail, MapPin, Pencil, Phone, Plus, Search, ShieldCheck, UserCheck, UserX, Users } from 'lucide-react';
 import { fetchEmployees, updateUserStatus } from '../api/adminApi';
 import { getErrorMessage } from '../api/axiosClient';
 import { formatDateTime } from '../utils/format';
@@ -12,6 +12,7 @@ const FILTERS = [
   { key: 'ALL', label: 'Tất cả' },
   { key: 'ACTIVE', label: 'Đang làm việc' },
   { key: 'BANNED', label: 'Đã khóa' },
+  { key: 'SHIPPER', label: 'Shipper' },
 ];
 
 function CopyButton({ text, label }) {
@@ -63,7 +64,8 @@ export default function EmployeeManagement() {
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return employees.filter((e) => (filter === 'ALL' || e.status === filter) && (!q || e.fullName.toLowerCase().includes(q) || e.email.toLowerCase().includes(q) || (e.phone ?? '').includes(q)));
+    const matchFilter = (e) => filter === 'ALL' || (filter === 'SHIPPER' ? e.role === 'SHIPPER' : e.status === filter);
+    return employees.filter((e) => matchFilter(e) && (!q || e.fullName.toLowerCase().includes(q) || e.email.toLowerCase().includes(q) || (e.phone ?? '').includes(q)));
   }, [employees, filter, search]);
 
   const confirmStatusChange = async () => {
@@ -155,6 +157,8 @@ export default function EmployeeManagement() {
                     <p className="truncate font-semibold text-gray-900">{emp.fullName}</p>
                     <div className="mt-1 flex flex-wrap gap-1.5">
                       {emp.role === 'ADMIN' && <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-700"><ShieldCheck className="h-3 w-3" /> Quản lý</span>}
+                      {emp.role === 'SHIPPER' && <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-700"><Bike className="h-3 w-3" /> Shipper</span>}
+                      {emp.role === 'EMPLOYEE' && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-700">Nhân viên giặt</span>}
                       <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{active ? 'Đang làm việc' : 'Đã khóa'}</span>
                     </div>
                   </div>

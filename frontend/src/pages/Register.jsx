@@ -1,17 +1,17 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Lock, Mail, MapPin, Phone, User } from 'lucide-react';
+import { Lock, Mail, User } from 'lucide-react';
 import axiosClient, { getErrorMessage } from '../api/axiosClient';
 import { useAuth } from '../context/AuthContext';
 import { Alert } from '../components/common/Toast';
 import AuthLayout from '../components/auth/AuthLayout';
 import Field from '../components/auth/Field';
-import AddressAutocomplete from '../components/common/AddressAutocomplete';
 import GoogleLoginButton from '../components/auth/GoogleLoginButton';
 import SubmitButton from '../components/auth/SubmitButton';
 import VerifyOtpPanel from '../components/auth/VerifyOtpPanel';
 
-const EMPTY_FORM = { fullName: '', email: '', phone: '', address: '', password: '', confirmPassword: '' };
+// đăng ký chỉ hỏi những gì cần để tạo tài khoản; số điện thoại / địa chỉ khách nhập khi đặt đơn đầu tiên
+const EMPTY_FORM = { fullName: '', email: '', password: '', confirmPassword: '' };
 const PENDING_VERIFY = 'chưa xác thực'; // thông báo 409 của POST /auth/register với email đang chờ OTP
 
 /** Cùng quy tắc với RegisterRequest của backend, nên phần lớn lỗi được bắt trước khi gửi request. */
@@ -23,8 +23,6 @@ function validate(form) {
   if (!form.email.trim()) errors.email = 'Email không được để trống';
   else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) errors.email = 'Email không hợp lệ';
 
-  if (form.phone.trim() && !/^[0-9+\-\s]{8,20}$/.test(form.phone.trim())) errors.phone = 'Số điện thoại không hợp lệ';
-  if (form.address.length > 500) errors.address = 'Địa chỉ tối đa 500 ký tự';
 
   if (!form.password) errors.password = 'Mật khẩu không được để trống';
   else if (form.password.length < 8 || form.password.length > 72) errors.password = 'Mật khẩu phải từ 8 đến 72 ký tự';
@@ -70,8 +68,6 @@ export default function Register() {
         email: form.email.trim(),
         password: form.password,
         confirmPassword: form.confirmPassword,
-        phone: form.phone.trim(),
-        address: form.address.trim(),
       });
       setJustSent(true);
       setStep('verify');
@@ -143,8 +139,6 @@ export default function Register() {
 
         <Field label="Họ và tên" icon={User} autoComplete="name" placeholder="Nguyễn Văn A" value={form.fullName} onChange={update('fullName')} error={fieldErrors.fullName} />
         <Field label="Email" icon={Mail} type="email" autoComplete="email" placeholder="ban@example.com" value={form.email} onChange={update('email')} error={fieldErrors.email} />
-        <Field label="Số điện thoại (không bắt buộc)" icon={Phone} type="tel" autoComplete="tel" placeholder="0912345678" value={form.phone} onChange={update('phone')} error={fieldErrors.phone} />
-        <AddressAutocomplete label="Địa chỉ (không bắt buộc)" icon={MapPin} value={form.address} onChange={(v) => setForm((f) => ({ ...f, address: v }))} error={fieldErrors.address} />
         <Field label="Mật khẩu" icon={Lock} type="password" autoComplete="new-password" placeholder="Từ 8 ký tự" value={form.password} onChange={update('password')} error={fieldErrors.password} />
         <Field label="Nhập lại mật khẩu" icon={Lock} type="password" autoComplete="new-password" placeholder="Nhập lại mật khẩu" value={form.confirmPassword} onChange={update('confirmPassword')} error={fieldErrors.confirmPassword} />
 

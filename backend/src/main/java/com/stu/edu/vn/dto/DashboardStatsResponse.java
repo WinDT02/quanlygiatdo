@@ -8,7 +8,7 @@ public record DashboardStatsResponse(
         /** Tổng total_amount của các đơn COMPLETED (từ trước đến nay). */
         BigDecimal totalRevenue,
         long totalOrders,
-        /** Luôn có đủ 5 trạng thái (bằng 0 nếu rỗng): PENDING, PROCESSING, WASHING, COMPLETED, CANCELLED. */
+        /** Luôn có đủ 5 trạng thái (bằng 0 nếu rỗng): PENDING, PROCESSING, DELIVERING, COMPLETED, CANCELLED. */
         Map<String, Long> ordersByStatus,
         long totalCustomers,
         long newCustomersToday,

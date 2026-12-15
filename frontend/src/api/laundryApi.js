@@ -4,17 +4,25 @@ import axiosClient from './axiosClient';
 
 // ---- danh mục công khai ----
 export const fetchServices = () => axiosClient.get('/services');
+export const fetchService = (id) => axiosClient.get(`/services/${id}`);
+/** Gói bán chạy: [{ serviceId, serviceName, orderCount }] theo số đơn trong `days` ngày gần nhất. */
+export const fetchBestSellers = (days = 90, limit = 4) => axiosClient.get('/services/best-sellers', { params: { days, limit } });
 export const fetchPromotions = () => axiosClient.get('/promotions');
 export const fetchServiceReviews = (serviceId, page = 0, size = 10) =>
   axiosClient.get(`/reviews/service/${serviceId}`, { params: { page, size } });
 
 // ---- cần đăng nhập ----
-export const checkPromotion = (code, subtotal) => axiosClient.post('/promotions/check', { code, subtotal });
+/** lines: [{ serviceId, amount }] - tiền giảm chỉ tính trên các gói mà mã áp dụng. */
+export const checkPromotion = (code, subtotal, lines) => axiosClient.post('/promotions/check', { code, subtotal, lines });
+/** Gợi ý mã cho giỏ hàng: [{ code, title, discountPercent, discountAmount, allServices, applicableServiceNames, best }]. */
+export const suggestPromotions = (lines) => axiosClient.post('/promotions/suggest', { lines });
 
 export const createOrder = (payload) => axiosClient.post('/orders', payload);
 export const fetchMyOrders = () => axiosClient.get('/orders/my-orders');
 export const fetchOrder = (id) => axiosClient.get(`/orders/${id}`);
 export const cancelOrder = (id) => axiosClient.put(`/orders/${id}/cancel`);
+/** Ảnh shipper chụp lúc bàn giao: { orderId, photo } (photo là data URL). */
+export const fetchDeliveryPhoto = (id) => axiosClient.get(`/orders/${id}/delivery-photo`);
 
 export const createReview = (orderId, rating, comment) => axiosClient.post('/reviews', { orderId, rating, comment });
 

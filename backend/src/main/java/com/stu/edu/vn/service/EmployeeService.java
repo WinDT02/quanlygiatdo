@@ -41,7 +41,16 @@ public class EmployeeService {
         return employees.stream().map(EmployeeResponse::from).toList();
     }
 
-    /** Tạo tài khoản đăng nhập (vai trò EMPLOYEE) cùng hồ sơ Employee (1-1 qua user_id), trong một giao dịch. */
+    /** Shipper đang hoạt động, để ADMIN / EMPLOYEE chọn người giao đơn. */
+    @Transactional(readOnly = true)
+    public List<EmployeeResponse> activeShippers() {
+        return employeeRepository.findAllWithUserByStatus(UserStatus.ACTIVE).stream()
+                .filter(e -> e.getUser().getRole().getName() == RoleName.SHIPPER)
+                .map(EmployeeResponse::from)
+                .toList();
+    }
+
+    /** Tạo tài khoản đăng nhập (vai trò EMPLOYEE hoặc SHIPPER) cùng hồ sơ Employee (1-1 qua user_id), trong một giao dịch. */
     @Transactional
     public EmployeeCreatedResponse create(CreateEmployeeRequest request) {
         String email = request.email().trim().toLowerCase();
@@ -49,8 +58,11 @@ public class EmployeeService {
             throw new EmailAlreadyExistsException(email);
         }
 
-        Role employeeRole = roleRepository.findByName(RoleName.EMPLOYEE)
-                .orElseThrow(() -> new IllegalStateException("Role EMPLOYEE chưa có trong bảng roles"));
+        // chỉ tạo được nhân viên giặt hoặc shipper; tài khoản ADMIN không tạo qua đây
+        RoleName roleName = request.role() == RoleName.SHIPPER ? RoleName.SHIPPER : RoleName.EMPLOYEE;
+        Role employeeRole = roleRepository.findByName(roleName)
+                .orElseThrow(() -> new IllegalStateException("Role " + roleName + " chưa có trong bảng roles"
+                        + (roleName == RoleName.SHIPPER ? " (chạy file migration_step14 để thêm)" : "")));
 
         boolean generated = request.password() == null || request.password().isBlank();
         String rawPassword = generated ? TemporaryPasswordGenerator.generate() : request.password();

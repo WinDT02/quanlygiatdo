@@ -17,12 +17,20 @@ import ProfilePage from './pages/ProfilePage';
 import PromotionManagement from './pages/PromotionManagement';
 import Register from './pages/Register';
 import ServiceManagement from './pages/ServiceManagement';
+import ServiceDetailPage from './pages/ServiceDetailPage';
+import MyPromotionsPage from './pages/MyPromotionsPage';
+import ShipperPage from './pages/ShipperPage';
+import HandoverPage from './pages/HandoverPage';
+import ReviewManagement from './pages/ReviewManagement';
+import StaffRedirect from './components/common/StaffRedirect';
 
 /**
  * Bản đồ route. Các vai trò khớp với backend:
  *   CUSTOMER        -> đặt đơn, xem đơn của mình
- *   ADMIN, EMPLOYEE -> quản lý đơn hàng
- *   ADMIN           -> thống kê, dịch vụ, nhân viên
+ *   ADMIN, EMPLOYEE -> quản lý đơn hàng, giao đơn cho shipper
+ *   SHIPPER         -> trang giao nhận (lấy đồ, giao đồ, chụp ảnh, thu tiền)
+ *   ADMIN           -> thống kê, bàn giao, dịch vụ, mã giảm giá, nhân viên
+ * Nhân viên / shipper / admin không thấy trang chủ của khách (StaffRedirect).
  */
 export default function App() {
   return (
@@ -40,7 +48,8 @@ export default function App() {
 
       <Route element={<MainLayout />}>
         {/* công khai */}
-        <Route index element={<HomePage />} />
+        <Route index element={<StaffRedirect><HomePage /></StaffRedirect>} />
+        <Route path="services/:id" element={<StaffRedirect><ServiceDetailPage /></StaffRedirect>} />
 
         {/* mọi người đã đăng nhập (VNPay chuyển trình duyệt về đây) */}
         <Route element={<PrivateRoute />}>
@@ -52,14 +61,20 @@ export default function App() {
         <Route element={<PrivateRoute roles={['CUSTOMER']} />}>
           <Route path="booking" element={<BookingPage />} />
           <Route path="my-orders" element={<CustomerOrders />} />
+          <Route path="my-promotions" element={<MyPromotionsPage />} />
         </Route>
 
         {/* nhân viên */}
         <Route element={<PrivateRoute roles={['ADMIN', 'EMPLOYEE']} />}>
           <Route path="admin/orders" element={<OrderManagement />} />
+          <Route path="admin/reviews" element={<ReviewManagement />} />
+        </Route>
+        <Route element={<PrivateRoute roles={['SHIPPER']} />}>
+          <Route path="shipper" element={<ShipperPage />} />
         </Route>
         <Route element={<PrivateRoute roles={['ADMIN']} />}>
           <Route path="admin/dashboard" element={<AdminDashboard />} />
+          <Route path="admin/handovers" element={<HandoverPage />} />
           <Route path="admin/services" element={<ServiceManagement />} />
           <Route path="admin/promotions" element={<PromotionManagement />} />
           <Route path="admin/employees" element={<EmployeeManagement />} />

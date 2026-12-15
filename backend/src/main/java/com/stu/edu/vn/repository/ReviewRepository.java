@@ -28,6 +28,26 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
             """)
     Page<Review> findVisibleByServiceId(@Param("serviceId") Long serviceId, Pageable pageable);
 
+    /**
+     * Danh sách cho trang quản lý: mọi đánh giá (kể cả đang ẩn), lọc theo "chưa trả lời" và số sao (null = mọi số sao).
+     */
+    @EntityGraph(attributePaths = {"customer", "customer.user", "order"})
+    @Query(value = """
+            select r from Review r
+            where (:onlyUnreplied = false or r.replyContent is null)
+              and (:rating is null or r.rating = :rating)
+            """,
+            countQuery = """
+            select count(r) from Review r
+            where (:onlyUnreplied = false or r.replyContent is null)
+              and (:rating is null or r.rating = :rating)
+            """)
+    Page<Review> searchForStaff(@Param("onlyUnreplied") boolean onlyUnreplied,
+                                @Param("rating") Integer rating,
+                                Pageable pageable);
+
+    long countByReplyContentIsNull();
+
     /** Điểm sao trung bình của các đánh giá đang hiển thị của một dịch vụ; null khi chưa có đánh giá. */
     @Query("""
             select avg(r.rating) from Review r

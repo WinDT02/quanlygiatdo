@@ -1,6 +1,9 @@
 package com.stu.edu.vn.service;
 
 import com.stu.edu.vn.dto.AssignEmployeeRequest;
+import com.stu.edu.vn.dto.AssignShipperRequest;
+import com.stu.edu.vn.dto.DeliverOrderRequest;
+import com.stu.edu.vn.dto.DeliveryPhotoResponse;
 import com.stu.edu.vn.dto.CreateOrderRequest;
 import com.stu.edu.vn.dto.CreateWalkInOrderRequest;
 import com.stu.edu.vn.dto.WalkInCustomers;
@@ -59,6 +62,7 @@ import java.util.stream.Collectors;
 public class OrderService {
 
     private static final String ROLE_CUSTOMER = "CUSTOMER";
+    private static final String ROLE_SHIPPER = "SHIPPER";
 
     private final OrderRepository orderRepository;
     private final CustomerRepository customerRepository;
@@ -74,7 +78,10 @@ public class OrderService {
     @Value("${app.order.shipping-fee:15000}")
     private BigDecimal pickupShippingFee;
 
-    /** Phí phụ thu cho mỗi ký vượt quá gói (VNĐ/kg). */
+    /** Một gói tính theo kg được khai tối đa bao nhiêu kg. */
+    private static final int MAX_KG_PER_PACKAGE = 50;
+
+    /** Phí phụ thu cho mỗi ký vượt quá gói (VNĐ/kg). Cũng là giá mỗi kg khai thêm lúc đặt. */
     @Value("${app.order.overweight-fee-per-kg:15000}")
     private BigDecimal overweightFeePerKg;
 
@@ -108,24 +115,36 @@ public class OrderService {
             shippingFee = BigDecimal.ZERO;
         }
 
+        // số điện thoại liên hệ: đăng ký không hỏi nữa nên lấy ở đây và lưu vào hồ sơ khách cho lần sau
+        String contactPhone = blankToNull(request.contactPhone());
+        if (contactPhone != null) {
+            customer.setPhone(contactPhone);
+        } else if (customer.getPhone() == null || customer.getPhone().isBlank()) {
+            throw new BadRequestException("Vui lòng nhập số điện thoại để tiệm và shipper liên hệ");
+        }
+
+        // không còn hẹn giờ lấy đồ: pickupAt được ghi lúc shipper thực sự lấy đồ
         Order order = Order.builder()
                 .customer(customer)
                 .address(address)
                 .note(blankToNull(request.note()))
                 .deliveryMethod(request.deliveryMethod())
                 .status(OrderStatus.PENDING)
-                .pickupAt(request.pickupTime())
                 .shippingFee(shippingFee)
                 .build();
 
-        // 2. các dòng đơn: unitPrice = service.price lấy từ DB
+        // 2. các dòng đơn: unitPrice = service.price lấy từ DB, kg vượt sức chứa gói tính thêm phí mỗi kg
         BigDecimal subtotal = addItems(order, request.items());
 
-        // 3. khuyến mãi (không bắt buộc): cùng quy tắc với POST /api/promotions/check, phí ship không bao giờ được giảm
+        // 3. khuyến mãi (không bắt buộc): cùng quy tắc với POST /api/promotions/check, chỉ giảm trên các gói được áp dụng,
+        //    phí ship không bao giờ được giảm
         BigDecimal discount = BigDecimal.ZERO;
         if (request.promotionCode() != null && !request.promotionCode().isBlank()) {
             Promotion promotion = promotionService.getUsableByCode(request.promotionCode());
-            discount = promotionService.calculateDiscount(promotion, subtotal);
+            promotionService.requireNotUsedBy(promotion, customer.getId());   // mỗi tài khoản dùng mỗi mã một lần
+            Map<Long, BigDecimal> amountByService = amountByService(order);
+            promotionService.requireApplicable(promotion, amountByService.keySet());
+            discount = promotionService.calculateDiscount(promotion, amountByService);
             order.setPromotion(promotion);
         }
 
@@ -199,12 +218,28 @@ public class OrderService {
      */
     private BigDecimal addItems(Order order, List<CreateOrderRequest.Item> items) {
         Map<Long, Integer> quantityByService = new LinkedHashMap<>();
+        Map<Long, Integer> kgByService = new LinkedHashMap<>();
         for (CreateOrderRequest.Item item : items) {
             quantityByService.merge(item.serviceId(), item.quantity(), Integer::sum);
+            if (item.kg() != null) {
+                kgByService.merge(item.serviceId(), item.kg(), Integer::sum);
+            }
         }
         Map<Long, LaundryService> servicesById = serviceRepository.findAllById(quantityByService.keySet())
                 .stream()
                 .collect(Collectors.toMap(LaundryService::getId, Function.identity()));
+
+        // gói theo kg (3 / 6 / 10 kg) cùng loại chỉ được chọn một mốc trong một đơn
+        Map<String, String> packageByFamily = new LinkedHashMap<>();
+        for (LaundryService s : servicesById.values()) {
+            if (s.getMaxKg() != null) {
+                String previous = packageByFamily.putIfAbsent(packageFamily(s.getName()), s.getName());
+                if (previous != null) {
+                    throw new BadRequestException("Chỉ chọn một mốc kg cho mỗi loại gói: \"" + previous
+                            + "\" và \"" + s.getName() + "\" là cùng loại");
+                }
+            }
+        }
 
         BigDecimal subtotal = BigDecimal.ZERO;
         for (Map.Entry<Long, Integer> entry : quantityByService.entrySet()) {
@@ -215,15 +250,44 @@ public class OrderService {
             if (service.getStatus() != ServiceStatus.ACTIVE) {
                 throw new BadRequestException("Dịch vụ \"" + service.getName() + "\" hiện không hoạt động");
             }
+            int quantity = entry.getValue();
+            Integer declaredKg = null;
+            BigDecimal extraFee = BigDecimal.ZERO;
+            if (service.getMaxKg() != null) {
+                // gói tính theo kg: khách chỉ chọn mốc (không gửi kg -> lấy đúng mốc); quầy nhập kg cân thật thì kg vượt mốc tính thêm
+                int kg = kgByService.getOrDefault(service.getId(), service.getMaxKg());
+                if (kg < 1 || kg > MAX_KG_PER_PACKAGE) {
+                    throw new BadRequestException("Số kg của \"" + service.getName() + "\" phải từ 1 đến " + MAX_KG_PER_PACKAGE);
+                }
+                quantity = 1;
+                declaredKg = kg;
+                extraFee = overweightFeePerKg.multiply(BigDecimal.valueOf(Math.max(0, kg - service.getMaxKg())));
+            }
             OrderItem item = OrderItem.builder()
                     .service(service)
-                    .quantity(entry.getValue())
+                    .quantity(quantity)
+                    .declaredKg(declaredKg)
                     .unitPrice(service.getPrice())
+                    .extraFee(extraFee)
                     .build();
             order.addItem(item);
             subtotal = subtotal.add(item.getLineTotal());
         }
         return subtotal;
+    }
+
+    /** "Gói giặt sấy nhanh 6 kg" -> "gói giặt sấy nhanh": các gói cùng loại, chỉ khác số kg. */
+    private static String packageFamily(String name) {
+        return name.replaceAll("\\d+\\s*kg", "").replaceAll("\\s+", " ").trim().toLowerCase();
+    }
+
+    /** Thành tiền theo từng gói của đơn (dùng để tính khuyến mãi theo gói). */
+    private static Map<Long, BigDecimal> amountByService(Order order) {
+        Map<Long, BigDecimal> amounts = new LinkedHashMap<>();
+        for (OrderItem item : order.getItems()) {
+            amounts.merge(item.getService().getId(), item.getLineTotal(), BigDecimal::add);
+        }
+        return amounts;
     }
 
     // -------------------------------------------------------------------- đọc
@@ -259,6 +323,9 @@ public class OrderService {
         if (!current.canTransitionTo(next)) {
             throw new BadRequestException(
                     "Không thể chuyển đơn từ " + current + " sang " + next);
+        }
+        if (next == OrderStatus.DELIVERING && order.getShipper() == null) {
+            throw new BadRequestException("Hãy giao đơn cho một shipper trước khi chuyển sang \"Đang giao\"");
         }
         order.setStatus(next);
         if (next == OrderStatus.COMPLETED && Boolean.TRUE.equals(request.cashCollected())) {
@@ -322,9 +389,9 @@ public class OrderService {
     private static String statusLabel(OrderStatus status) {
         return switch (status) {
             case PENDING -> "Chờ xác nhận";
-            case PROCESSING -> "Đang xử lý";
-            case WASHING -> "Đang giặt";
-            case COMPLETED -> "Hoàn thành, mời bạn nhận đồ";
+            case PROCESSING -> "Tiệm đã nhận đồ, đang giặt";
+            case DELIVERING -> "Đang giao, shipper đang mang đồ tới bạn";
+            case COMPLETED -> "Hoàn thành";
             case CANCELLED -> "Đã hủy";
         };
     }
@@ -515,13 +582,160 @@ public class OrderService {
         return OrderResponse.from(order);
     }
 
+    // ------------------------------------------------------ shipper: giao nhận, thu tiền, bàn giao
+
+    /** ADMIN / EMPLOYEE giao đơn cho một shipper (tới lấy đồ và/hoặc giao trả). Đổi được khi đơn chưa xong. */
+    @Transactional
+    public OrderResponse assignShipper(UserPrincipal principal, Long orderId, AssignShipperRequest request) {
+        Order order = orderRepository.findDetailedByIdAndDeletedFalse(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
+        if (order.getStatus() == OrderStatus.COMPLETED || order.getStatus() == OrderStatus.CANCELLED) {
+            throw new BadRequestException("Không thể giao shipper cho đơn đã hoàn thành hoặc đã hủy");
+        }
+        Employee shipper = employeeRepository.findById(request.shipperId())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy shipper"));
+        if (shipper.getUser().getRole().getName() != RoleName.SHIPPER) {
+            throw new BadRequestException("Người được chọn không phải shipper");
+        }
+        if (shipper.getUser().getStatus() != UserStatus.ACTIVE) {
+            throw new BadRequestException("Tài khoản shipper này đang bị khóa");
+        }
+        order.setShipper(shipper);
+        if (order.getEmployee() == null) {
+            employeeRepository.findByUserId(principal.getId()).ifPresent(order::setEmployee);
+        }
+        return OrderResponse.from(order);
+    }
+
+    /** SHIPPER: mọi đơn được giao cho mình, mới nhất trước (giao diện tự chia: cần lấy / cần giao / đã giao). */
+    @Transactional(readOnly = true)
+    public List<OrderResponse> shipperOrders(UserPrincipal principal) {
+        Employee me = currentShipper(principal);
+        return orderRepository.findByShipperIdAndDeletedFalseOrderByIdDesc(me.getId()).stream()
+                .map(OrderResponse::from)
+                .toList();
+    }
+
+    /** SHIPPER đã tới nhà khách lấy đồ: đơn PENDING -> PROCESSING (tiệm nhận đồ và giặt). */
+    @Transactional
+    public OrderResponse shipperPickedUp(UserPrincipal principal, Long id) {
+        Order order = findShipperOrder(principal, id);
+        if (order.getStatus() != OrderStatus.PENDING) {
+            throw new BadRequestException("Chỉ xác nhận lấy đồ cho đơn đang chờ lấy");
+        }
+        order.setStatus(OrderStatus.PROCESSING);
+        order.setPickupAt(LocalDateTime.now());
+        notifyCustomer(order, "Shipper đã lấy đồ của bạn và mang về tiệm để giặt.");
+        return OrderResponse.from(order);
+    }
+
+    /**
+     * SHIPPER bàn giao đồ cho khách: bắt buộc có ảnh chụp hàng; đơn còn tiền phải thu (tiền đơn chưa trả + phụ thu chưa trả)
+     * thì shipper phải xác nhận đã nhận đủ tiền. Đơn -> COMPLETED, tiền được ghi nhận, quản lý nhận thông báo bàn giao.
+     */
+    @Transactional
+    public OrderResponse shipperDelivered(UserPrincipal principal, Long id, DeliverOrderRequest request) {
+        Order order = findShipperOrder(principal, id);
+        if (order.getStatus() != OrderStatus.DELIVERING) {
+            throw new BadRequestException("Chỉ bàn giao được đơn đang giao");
+        }
+        String photo = request.photo().trim();
+        if (!photo.startsWith("data:image/")) {
+            throw new BadRequestException("Ảnh bàn giao không hợp lệ, vui lòng chụp lại");
+        }
+        BigDecimal due = order.calculateAmountDue();
+        if (due.signum() > 0 && !Boolean.TRUE.equals(request.cashCollected())) {
+            throw new BadRequestException("Đơn còn " + formatVnd(due) + " chưa thanh toán: hãy thu đủ tiền rồi xác nhận đã nhận tiền");
+        }
+        if (due.signum() > 0) {
+            recordCashPayment(order);
+            recordSurchargePayment(order);
+            order.setCollectedAmount(due);
+        }
+        order.setStatus(OrderStatus.COMPLETED);
+        order.setDeliveryAt(LocalDateTime.now());
+        order.setHandoverConfirmedAt(null);           // quản lý sẽ thấy thông báo "shipper vừa bàn giao"
+        orderRepository.updateDeliveryPhoto(order.getId(), photo);
+        notifyCustomer(order, "Shipper đã giao đồ cho bạn"
+                + (due.signum() > 0 ? " và đã nhận " + formatVnd(due) : "") + ". Cảm ơn bạn đã dùng dịch vụ!");
+        return OrderResponse.from(order);
+    }
+
+    /** SHIPPER giao không được (khách vắng...): đơn về lại PROCESSING, tiệm sắp xếp giao lại. */
+    @Transactional
+    public OrderResponse shipperFailed(UserPrincipal principal, Long id) {
+        Order order = findShipperOrder(principal, id);
+        if (order.getStatus() != OrderStatus.DELIVERING) {
+            throw new BadRequestException("Chỉ báo giao không thành công cho đơn đang giao");
+        }
+        order.setStatus(OrderStatus.PROCESSING);
+        return OrderResponse.from(order);
+    }
+
+    /** Ảnh bàn giao: khách xem đơn của mình, shipper xem đơn của mình, ADMIN / EMPLOYEE xem mọi đơn. */
+    @Transactional(readOnly = true)
+    public DeliveryPhotoResponse getDeliveryPhoto(UserPrincipal principal, Long id) {
+        Order order = findVisibleOrder(principal, id);
+        String photo = orderRepository.findDeliveryPhoto(order.getId());
+        if (photo == null || photo.isBlank()) {
+            throw new ResourceNotFoundException("Đơn này chưa có ảnh bàn giao");
+        }
+        return new DeliveryPhotoResponse(order.getId(), photo);
+    }
+
+    /** ADMIN: các lần shipper bàn giao mà quản lý chưa xác nhận (thông báo "đã thu tiền"). */
+    @Transactional(readOnly = true)
+    public List<OrderResponse> pendingHandovers() {
+        return orderRepository.findPendingHandovers().stream().map(OrderResponse::from).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public long countPendingHandovers() {
+        return orderRepository.countByDeliveryAtIsNotNullAndHandoverConfirmedAtIsNullAndDeletedFalse();
+    }
+
+    /** ADMIN xác nhận đã nhận bàn giao (tiền mặt shipper thu + xác nhận đơn đã giao). */
+    @Transactional
+    public OrderResponse confirmHandover(Long id) {
+        Order order = orderRepository.findDetailedByIdAndDeletedFalse(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
+        if (order.getDeliveryAt() == null) {
+            throw new BadRequestException("Đơn này chưa được shipper bàn giao");
+        }
+        if (order.getHandoverConfirmedAt() == null) {
+            order.setHandoverConfirmedAt(LocalDateTime.now());
+        }
+        return OrderResponse.from(order);
+    }
+
+    private Employee currentShipper(UserPrincipal principal) {
+        return employeeRepository.findByUserId(principal.getId())
+                .orElseThrow(() -> new BadRequestException("Tài khoản shipper chưa có hồ sơ nhân viên"));
+    }
+
+    /** Đơn không giao cho shipper này được báo là "không tìm thấy". */
+    private Order findShipperOrder(UserPrincipal principal, Long id) {
+        Order order = orderRepository.findDetailedByIdAndDeletedFalse(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
+        Employee me = currentShipper(principal);
+        if (order.getShipper() == null || !order.getShipper().getId().equals(me.getId())) {
+            throw new ResourceNotFoundException("Không tìm thấy đơn hàng");
+        }
+        return order;
+    }
+
     // ----------------------------------------------------------------- hàm phụ
 
+    /** CUSTOMER: chỉ đơn của mình. SHIPPER: chỉ đơn được giao cho mình. ADMIN / EMPLOYEE: mọi đơn. */
     private Order findVisibleOrder(UserPrincipal principal, Long id) {
-        return ROLE_CUSTOMER.equals(principal.getRole())
-                ? findOwnedOrder(principal, id)
-                : orderRepository.findDetailedByIdAndDeletedFalse(id)
-                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
+        if (ROLE_CUSTOMER.equals(principal.getRole())) {
+            return findOwnedOrder(principal, id);
+        }
+        if (ROLE_SHIPPER.equals(principal.getRole())) {
+            return findShipperOrder(principal, id);
+        }
+        return orderRepository.findDetailedByIdAndDeletedFalse(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
     }
 
     /** Đơn của người khác được báo là "không tìm thấy" để không lộ sự tồn tại của nó. */

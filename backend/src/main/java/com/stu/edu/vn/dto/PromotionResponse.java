@@ -1,9 +1,11 @@
 package com.stu.edu.vn.dto;
 
+import com.stu.edu.vn.entity.LaundryService;
 import com.stu.edu.vn.entity.Promotion;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public record PromotionResponse(
         Long id,
@@ -16,7 +18,9 @@ public record PromotionResponse(
         LocalDateTime startDate,
         LocalDateTime endDate,
         boolean active,             // công tắc bật/tắt của admin
-        boolean usableNow           // đang bật VÀ nằm trong khoảng ngày hiệu lực, tại thời điểm gửi request
+        boolean usableNow,          // đang bật VÀ nằm trong khoảng ngày hiệu lực, tại thời điểm gửi request
+        List<Long> serviceIds,      // các gói được áp dụng; rỗng = mọi gói
+        List<String> serviceNames
 ) {
     public static PromotionResponse from(Promotion p, LocalDateTime now) {
         return new PromotionResponse(
@@ -30,6 +34,9 @@ public record PromotionResponse(
                 p.getStartDate(),
                 p.getEndDate(),
                 p.isActive(),
-                p.isUsableAt(now));
+                p.isUsableAt(now),
+                p.getServices().stream().map(LaundryService::getId).sorted().toList(),
+                p.getServices().stream().sorted(java.util.Comparator.comparing(LaundryService::getId))
+                        .map(LaundryService::getName).toList());
     }
 }

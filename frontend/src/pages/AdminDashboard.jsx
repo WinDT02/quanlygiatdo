@@ -5,6 +5,7 @@ import { getErrorMessage } from '../api/axiosClient';
 import { ORDER_STATUS } from '../config/orders';
 import { formatVND } from '../utils/format';
 import { Alert } from '../components/common/Toast';
+import YearReport from '../components/admin/YearReport';
 import RevenueChart from '../components/admin/RevenueChart';
 
 const RANGES = [
@@ -78,7 +79,7 @@ export default function AdminDashboard() {
   }
 
   const byStatus = stats.ordersByStatus;
-  const processing = (byStatus.PROCESSING ?? 0) + (byStatus.WASHING ?? 0);
+  const processing = (byStatus.PROCESSING ?? 0) + (byStatus.DELIVERING ?? 0);
   const statusRows = Object.entries(byStatus).sort((a, b) => b[1] - a[1]);
   const maxStatus = Math.max(1, ...statusRows.map(([, n]) => n));
   const pct = (n) => (stats.totalOrders > 0 ? Math.round((n / stats.totalOrders) * 100) : 0);
@@ -116,7 +117,7 @@ export default function AdminDashboard() {
         <KpiCard icon={BadgeDollarSign} label={`Doanh thu ${rangeLabel}`} value={formatVND(view.revenue)} hint={`${view.completed} đơn hoàn thành`} tone="bg-green-50 text-green-600" />
         <KpiCard icon={BadgeDollarSign} label="Tổng doanh thu" value={formatVND(stats.totalRevenue)} hint="Từ trước đến nay" />
         <KpiCard icon={ClipboardList} label="Tổng đơn hàng" value={stats.totalOrders} hint={`${byStatus.PENDING ?? 0} đơn chờ xác nhận`} tone="bg-indigo-50 text-indigo-600" />
-        <KpiCard icon={Timer} label="Đang xử lý" value={processing} hint="Đang xử lý + đang giặt" tone="bg-amber-50 text-amber-600" />
+        <KpiCard icon={Timer} label="Đang xử lý" value={processing} hint="Đang giặt + đang giao" tone="bg-amber-50 text-amber-600" />
         <KpiCard icon={UserPlus} label={view.customers.label} value={view.customers.value} hint={`Tổng ${stats.totalCustomers} khách hàng`} tone="bg-purple-50 text-purple-600" />
       </div>
 
@@ -148,6 +149,7 @@ export default function AdminDashboard() {
           </div>
         </section>
       </div>
+      <YearReport />
     </div>
   );
 }

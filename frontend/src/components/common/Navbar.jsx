@@ -1,14 +1,50 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { ChevronDown, LogIn, LogOut, Menu, User, UserPlus, X } from 'lucide-react';
+import { Bell, ChevronDown, LogIn, LogOut, Menu, User, UserPlus, X } from 'lucide-react';
+import { fetchHandoverCount } from '../../api/adminApi';
+import { HANDOVER_CHANGED_EVENT } from '../../config/orders';
 import { useAuth } from '../../context/AuthContext';
-import { BRAND_ICON, NAV_LINKS, ROLE_LABELS } from '../../config/navigation';
+import { BRAND_ICON, HOME_BY_ROLE, NAV_LINKS, ROLE_LABELS } from '../../config/navigation';
 
 const ROLE_BADGE = {
   ADMIN: 'bg-purple-100 text-purple-700',
   EMPLOYEE: 'bg-amber-100 text-amber-700',
   CUSTOMER: 'bg-blue-100 text-blue-700',
+  SHIPPER: 'bg-indigo-100 text-indigo-700',
 };
+
+const POLL_MS = 60_000;
+
+/**
+ * Chuông thông báo của quản lý: số lần shipper bàn giao (đã thu tiền) chưa được xác nhận.
+ * Hỏi server mỗi phút khi tab đang mở, và ngay khi trang Bàn giao báo đã xác nhận.
+ */
+function HandoverBell() {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    const refresh = () => {
+      if (document.hidden) return;
+      fetchHandoverCount().then((r) => alive && setCount(r.count ?? 0)).catch(() => {});
+    };
+    refresh();
+    const timer = setInterval(refresh, POLL_MS);
+    window.addEventListener(HANDOVER_CHANGED_EVENT, refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      window.removeEventListener(HANDOVER_CHANGED_EVENT, refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+  return (
+    <Link to="/admin/handovers" className="relative rounded-lg p-2 text-gray-600 hover:bg-gray-100" aria-label={`${count} bàn giao chờ xác nhận`} title="Shipper bàn giao / đã thu tiền">
+      <Bell className="h-5 w-5" />
+      {count > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-bold text-white">{count > 99 ? '99+' : count}</span>}
+    </Link>
+  );
+}
 
 const linkClass = ({ isActive }) =>
   `flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
@@ -43,7 +79,7 @@ export default function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link to="/" className="flex items-center gap-2 text-blue-600">
+        <Link to={isAuthenticated && HOME_BY_ROLE[role] ? HOME_BY_ROLE[role] : '/'} className="flex items-center gap-2 text-blue-600">
           <Brand className="h-7 w-7" />
           <span className="text-lg font-bold">Tiệm giặt sấy</span>
         </Link>
@@ -59,6 +95,7 @@ export default function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-2 md:flex">
+          {isAuthenticated && role === 'ADMIN' && <HandoverBell />}
           {isAuthenticated ? (
             <div className="relative" ref={menuRef}>
               <button
@@ -114,6 +151,8 @@ export default function Navbar() {
         </div>
 
         {/* nút bật/tắt trên mobile */}
+        <div className="flex items-center gap-1 md:hidden">
+        {isAuthenticated && role === 'ADMIN' && <HandoverBell />}
         <button
           type="button"
           onClick={() => setMobileOpen((open) => !open)}
@@ -122,6 +161,7 @@ export default function Navbar() {
         >
           {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
         </button>
+        </div>
       </div>
 
       {/* menu mobile */}

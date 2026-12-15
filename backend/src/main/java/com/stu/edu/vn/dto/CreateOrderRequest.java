@@ -2,14 +2,13 @@ package com.stu.edu.vn.dto;
 
 import com.stu.edu.vn.entity.enums.DeliveryMethod;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -33,8 +32,12 @@ public record CreateOrderRequest(
         @Size(max = 2000, message = "Ghi chú tối đa 2000 ký tự")
         String note,
 
-        @Future(message = "Thời gian lấy đồ phải ở tương lai")
-        LocalDateTime pickupTime,             // Định dạng ISO-8601, ví dụ 2026-11-05T09:30:00
+        /**
+         * Số điện thoại liên hệ để tiệm / shipper gọi khi lấy và giao đồ. Bắt buộc khi hồ sơ khách chưa có số;
+         * có gửi thì lưu luôn vào hồ sơ khách cho lần sau. (Đăng ký không còn hỏi số điện thoại.)
+         */
+        @Pattern(regexp = "^$|^0\\d{9}$", message = "Số điện thoại phải gồm 10 chữ số, bắt đầu bằng 0")
+        String contactPhone,
 
         /** Mã khuyến mãi (không bắt buộc), được server kiểm tra lại. */
         @Size(max = 50, message = "Mã khuyến mãi tối đa 50 ký tự")
@@ -48,7 +51,15 @@ public record CreateOrderRequest(
             @NotNull(message = "Thiếu số lượng")
             @Min(value = 1, message = "Số lượng phải lớn hơn 0")
             @Max(value = 1000, message = "Số lượng tối đa 1000")
-            Integer quantity
+            Integer quantity,
+
+            /**
+             * Số kg ước tính, chỉ dùng với gói tính theo kg (dịch vụ có maxKg). Bỏ trống = đúng sức chứa của gói.
+             * Kg vượt sức chứa gói được tính thêm phí mỗi kg ngay lúc đặt.
+             */
+            @Min(value = 1, message = "Số kg phải từ 1 trở lên")
+            @Max(value = 50, message = "Mỗi gói tối đa 50 kg")
+            Integer kg
     ) {
     }
 }

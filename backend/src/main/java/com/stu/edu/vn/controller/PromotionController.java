@@ -4,6 +4,8 @@ import com.stu.edu.vn.dto.CheckPromotionRequest;
 import com.stu.edu.vn.dto.CheckPromotionResponse;
 import com.stu.edu.vn.dto.PromotionRequest;
 import com.stu.edu.vn.dto.PromotionResponse;
+import com.stu.edu.vn.dto.PromotionSuggestRequest;
+import com.stu.edu.vn.dto.PromotionSuggestionResponse;
 import com.stu.edu.vn.security.UserPrincipal;
 import com.stu.edu.vn.service.PromotionService;
 import jakarta.validation.Valid;
@@ -43,8 +45,16 @@ public class PromotionController {
 
     /** Khách kiểm tra mã trước khi đặt. Luôn trả 200; đọc cờ {@code valid}. */
     @PostMapping("/check")
-    public CheckPromotionResponse check(@Valid @RequestBody CheckPromotionRequest request) {
-        return promotionService.check(request);
+    public CheckPromotionResponse check(@Valid @RequestBody CheckPromotionRequest request,
+                                        @AuthenticationPrincipal UserPrincipal principal) {
+        return promotionService.check(request, principal);
+    }
+
+    /** Gợi ý mã cho giỏ hàng hiện tại (mọi người đã đăng nhập): mã giảm nhiều nhất đứng đầu, có cờ best. */
+    @PostMapping("/suggest")
+    public List<PromotionSuggestionResponse> suggest(@Valid @RequestBody PromotionSuggestRequest request,
+                                                     @AuthenticationPrincipal UserPrincipal principal) {
+        return promotionService.suggest(request.lines(), principal);
     }
 
     @PostMapping

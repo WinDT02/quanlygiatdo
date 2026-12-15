@@ -1,5 +1,6 @@
 package com.stu.edu.vn.controller;
 
+import com.stu.edu.vn.dto.BestSellerResponse;
 import com.stu.edu.vn.dto.ServiceRequest;
 import com.stu.edu.vn.dto.ServiceResponse;
 import com.stu.edu.vn.security.UserPrincipal;
@@ -28,6 +29,13 @@ public class ServiceController {
     public List<ServiceResponse> list(@RequestParam(defaultValue = "false") boolean all,
                                       @AuthenticationPrincipal UserPrincipal principal) {
         return serviceCatalogService.list(all && isAdmin(principal));
+    }
+
+    /** Công khai: gói bán chạy. GET /api/services/best-sellers?days=90&limit=4 */
+    @GetMapping("/best-sellers")
+    public List<BestSellerResponse> bestSellers(@RequestParam(defaultValue = "90") int days,
+                                                @RequestParam(defaultValue = "4") int limit) {
+        return serviceCatalogService.bestSellers(days, limit);
     }
 
     @GetMapping("/{id}")

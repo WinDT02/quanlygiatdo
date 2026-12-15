@@ -1,26 +1,27 @@
 package com.stu.edu.vn.entity.enums;
 
 /**
- * Vòng đời đơn hàng:
+ * Vòng đời đơn hàng (đã bỏ bước "Đang giặt"; việc giặt nằm trong PROCESSING):
  * <pre>
- * PENDING -> PROCESSING -> WASHING -> COMPLETED
- * PENDING / PROCESSING / WASHING -> CANCELLED
+ * PENDING -> PROCESSING -> DELIVERING -> COMPLETED      (tiệm giao trả qua shipper)
+ *            PROCESSING -> COMPLETED                    (khách tự tới tiệm nhận đồ / đơn tại quầy)
+ *                          DELIVERING -> PROCESSING     (shipper giao không được, mang đồ về tiệm)
+ * PENDING / PROCESSING / DELIVERING -> CANCELLED
  * </pre>
- * PROCESSING cũng có thể chuyển thẳng sang COMPLETED (giống hệ thống cũ).
  * COMPLETED và CANCELLED là trạng thái cuối.
  */
 public enum OrderStatus {
     PENDING,
     PROCESSING,
-    WASHING,
+    DELIVERING,
     COMPLETED,
     CANCELLED;
 
     public boolean canTransitionTo(OrderStatus next) {
         return switch (this) {
             case PENDING -> next == PROCESSING || next == CANCELLED;
-            case PROCESSING -> next == WASHING || next == COMPLETED || next == CANCELLED;
-            case WASHING -> next == COMPLETED || next == CANCELLED;
+            case PROCESSING -> next == DELIVERING || next == COMPLETED || next == CANCELLED;
+            case DELIVERING -> next == COMPLETED || next == PROCESSING || next == CANCELLED;
             case COMPLETED, CANCELLED -> false;
         };
     }

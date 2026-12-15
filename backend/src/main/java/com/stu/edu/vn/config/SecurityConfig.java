@@ -71,6 +71,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/verify-register", "/api/auth/resend-register-otp").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
 
+                        // --- trang quản lý đánh giá: phải đứng TRƯỚC luật đọc công khai /api/reviews/**
+                        .requestMatchers(HttpMethod.GET, "/api/reviews/manage", "/api/reviews/manage/**").hasAnyRole("ADMIN", "EMPLOYEE")
+                        .requestMatchers(HttpMethod.PUT, "/api/reviews/*/reply").hasAnyRole("ADMIN", "EMPLOYEE")
                         // --- đọc công khai: danh mục, khuyến mãi, đánh giá
                         .requestMatchers(HttpMethod.GET, "/api/services/**", "/api/promotions/**", "/api/reviews/**").permitAll()
 
@@ -78,7 +81,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/chatbot/ask").permitAll()
 
                         // --- ghi khuyến mãi: /check dành cho mọi người đã đăng nhập và PHẢI đứng trước wildcard của ADMIN
-                        .requestMatchers(HttpMethod.POST, "/api/promotions/check").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/promotions/check", "/api/promotions/suggest").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/promotions/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/promotions/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/promotions/**").hasRole("ADMIN")
@@ -92,15 +95,21 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/services/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/services/**").hasRole("ADMIN")
 
-                        // --- khu vực quản trị (thống kê ...): chỉ ADMIN
+                        // --- trang giao nhận: chỉ SHIPPER (chỉ thấy đơn được giao cho mình, kiểm tra trong OrderService)
+                        .requestMatchers("/api/shipper/**").hasRole("SHIPPER")
+                        // --- khu vực quản trị (thống kê, thông báo bàn giao ...): chỉ ADMIN
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
                         // --- đơn hàng, phía nhân viên (phải đứng TRƯỚC luật chung /api/orders/**)
-                        .requestMatchers(HttpMethod.GET, "/api/orders").hasAnyRole("ADMIN", "EMPLOYEE")
+                        .requestMatchers(HttpMethod.GET, "/api/orders", "/api/orders/shippers").hasAnyRole("ADMIN", "EMPLOYEE")
                         .requestMatchers(HttpMethod.POST, "/api/orders/walk-in").hasAnyRole("ADMIN", "EMPLOYEE")
                         .requestMatchers(HttpMethod.PUT, "/api/orders/*/status", "/api/orders/*/assign", "/api/orders/*/mark-paid",
-                                "/api/orders/*/overweight", "/api/orders/*/surcharge-paid", "/api/orders/*/refunded")
+                                "/api/orders/*/overweight", "/api/orders/*/surcharge-paid", "/api/orders/*/refunded",
+                                "/api/orders/*/shipper")
                                 .hasAnyRole("ADMIN", "EMPLOYEE")
+                        // --- shipper không đặt đơn / hủy đơn; xem đơn và ảnh bàn giao thì OrderService chỉ cho đơn của chính họ
+                        .requestMatchers(HttpMethod.POST, "/api/orders").hasRole("CUSTOMER")
+                        .requestMatchers(HttpMethod.PUT, "/api/orders/*/cancel", "/api/orders/*/surcharge-cash").hasRole("CUSTOMER")
                         // --- đơn hàng, phía khách: người dùng đã đăng nhập, quyền sở hữu được kiểm tra trong OrderService
                         .requestMatchers("/api/orders/**").authenticated()
 

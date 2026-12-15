@@ -9,6 +9,7 @@ public record ServiceResponse(
         String name,
         BigDecimal price,
         String unit,
+        Integer maxKg,          // null = không tính theo kg
         String description,
         String imageUrl,
         String status
@@ -19,6 +20,7 @@ public record ServiceResponse(
                 s.getName(),
                 s.getPrice(),
                 s.getUnit(),
+                s.getMaxKg(),
                 s.getDescription(),
                 s.getImageUrl(),
                 s.getStatus().name());

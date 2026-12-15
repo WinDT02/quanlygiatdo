@@ -7,6 +7,8 @@ import lombok.experimental.SuperBuilder;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 @Getter
 @Setter
@@ -51,6 +53,22 @@ public class Promotion extends BaseEntity {
     @Column(name = "is_active", nullable = false)
     @Builder.Default
     private boolean active = true;
+
+    /**
+     * Các gói được áp dụng mã này. Rỗng = áp dụng cho mọi gói.
+     * Khi có danh sách, tiền giảm chỉ tính trên các dòng đơn thuộc những gói này.
+     */
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "promotion_services",
+            joinColumns = @JoinColumn(name = "promotion_id"),
+            inverseJoinColumns = @JoinColumn(name = "service_id"))
+    @Builder.Default
+    private Set<LaundryService> services = new LinkedHashSet<>();
+
+    /** Mã có dùng được cho gói này không (danh sách rỗng = mọi gói). */
+    public boolean appliesTo(Long serviceId) {
+        return services.isEmpty() || services.stream().anyMatch(s -> s.getId().equals(serviceId));
+    }
 
     /** Đúng khi {@code now} nằm trong [startDate, endDate]. */
     public boolean isWithinPeriod(LocalDateTime now) {

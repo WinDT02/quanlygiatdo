@@ -16,6 +16,7 @@ export default function ServiceFormModal({ service, onClose, onSaved }) {
     name: service?.name ?? '',
     price: service ? String(service.price) : '',
     unit: service?.unit ?? 'kg',
+    maxKg: service?.maxKg != null ? String(service.maxKg) : '',
     description: service?.description ?? '',
     imageUrl: service?.imageUrl ?? '',
     status: service?.status ?? 'ACTIVE',
@@ -36,6 +37,7 @@ export default function ServiceFormModal({ service, onClose, onSaved }) {
     if (!form.price || !(price > 0)) next.price = 'Đơn giá phải lớn hơn 0';
     else if (price > 9999999999) next.price = 'Đơn giá quá lớn';
     if (!form.unit.trim()) next.unit = 'Đơn vị tính không được để trống';
+    if (form.maxKg !== '' && !(Number.isInteger(Number(form.maxKg)) && Number(form.maxKg) >= 1 && Number(form.maxKg) <= 50)) next.maxKg = 'Số kg của gói từ 1 đến 50';
     return next;
   };
 
@@ -50,6 +52,7 @@ export default function ServiceFormModal({ service, onClose, onSaved }) {
       name: form.name.trim(),
       price: Number(form.price),
       unit: form.unit.trim(),
+      maxKg: form.maxKg === '' ? null : Number(form.maxKg),
       description: form.description.trim() || null,
       imageUrl: form.imageUrl.trim() || null,
       status: form.status,
@@ -88,10 +91,17 @@ export default function ServiceFormModal({ service, onClose, onSaved }) {
           <label className="block text-sm font-medium text-gray-700">
             Đơn vị tính
             <input list="service-units" value={form.unit} onChange={set('unit')} maxLength={50} className={inputClass(errors.unit)} />
-            <datalist id="service-units"><option value="kg" /><option value="cái" /><option value="bộ" /></datalist>
+            <datalist id="service-units"><option value="gói" /><option value="kg" /><option value="cái" /><option value="đôi" /><option value="bộ" /></datalist>
             {errors.unit && <span className="mt-1 block text-xs font-normal text-red-600">{errors.unit}</span>}
           </label>
         </div>
+
+        <label className="block text-sm font-medium text-gray-700">
+          Số kg gồm trong gói (để trống nếu không tính theo kg)
+          <input type="number" min="1" max="50" step="1" inputMode="numeric" value={form.maxKg} onChange={set('maxKg')} placeholder="Ví dụ 6 cho gói 6 kg" className={inputClass(errors.maxKg)} />
+          {errors.maxKg ? <span className="mt-1 block text-xs font-normal text-red-600">{errors.maxKg}</span>
+            : <span className="mt-1 block text-xs font-normal text-gray-500">Có số này thì khách chỉnh được số kg khi đặt; phần vượt tính thêm phí mỗi kg.</span>}
+        </label>
 
         <label className="block text-sm font-medium text-gray-700">
           Mô tả

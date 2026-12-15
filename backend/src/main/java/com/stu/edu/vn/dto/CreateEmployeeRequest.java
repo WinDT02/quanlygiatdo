@@ -1,5 +1,6 @@
 package com.stu.edu.vn.dto;
 
+import com.stu.edu.vn.entity.enums.RoleName;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -24,6 +25,9 @@ public record CreateEmployeeRequest(
         String phone,
 
         @Size(max = 500, message = "Địa chỉ tối đa 500 ký tự")
-        String address
+        String address,
+
+        /** EMPLOYEE (nhân viên giặt, mặc định) hoặc SHIPPER (nhân viên giao nhận). */
+        RoleName role
 ) {
 }

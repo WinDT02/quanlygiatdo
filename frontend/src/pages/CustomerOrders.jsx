@@ -3,13 +3,13 @@ import { Link, useLocation } from 'react-router-dom';
 import { ChevronRight, ClipboardList, Loader2, RefreshCw } from 'lucide-react';
 import { fetchMyOrders } from '../api/laundryApi';
 import { getErrorMessage } from '../api/axiosClient';
-import { ORDER_STATUS } from '../config/orders';
+import { ORDER_STATUS, itemLabel } from '../config/orders';
 import { formatDateTime, formatVND } from '../utils/format';
 import { Alert } from '../components/common/Toast';
 import { OrderStatusBadge, PaymentStatusBadge } from '../components/orders/Badges';
 import OrderDetailModal from '../components/orders/OrderDetailModal';
 
-const FILTERS = ['ALL', 'PENDING', 'PROCESSING', 'WASHING', 'COMPLETED', 'CANCELLED'];
+const FILTERS = ['ALL', 'PENDING', 'PROCESSING', 'DELIVERING', 'COMPLETED', 'CANCELLED'];
 
 export default function CustomerOrders() {
   const location = useLocation();
@@ -106,9 +106,10 @@ export default function CustomerOrders() {
                       <OrderStatusBadge status={order.status} />
                       <PaymentStatusBadge status={order.paymentStatus} orderStatus={order.status} refundedAt={order.refundedAt} />
                       {order.status === 'COMPLETED' && !order.reviewed && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-700">Chưa đánh giá</span>}
+                      {order.promotionCode && <span className="rounded-full border border-dashed border-green-400 bg-green-50 px-2.5 py-0.5 font-mono text-xs font-semibold text-green-700">{order.promotionCode}</span>}
                     </div>
                     <p className="mt-1 truncate text-sm text-gray-500">
-                      {order.items.map((i) => `${i.serviceName} × ${i.quantity}`).join(', ')}
+                      {order.items.map(itemLabel).join(', ')}
                     </p>
                     <p className="mt-0.5 text-xs text-gray-400">{formatDateTime(order.orderedAt)}</p>
                   </div>

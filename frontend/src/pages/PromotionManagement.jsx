@@ -80,7 +80,7 @@ export default function PromotionManagement() {
     try {
       const saved = await updatePromotion(p.id, {
         code: p.code, title: p.title, subtitle: p.subtitle, description: p.description, type: p.type,
-        discountPercent: p.discountPercent, startDate: p.startDate, endDate: p.endDate, active: !p.active,
+        discountPercent: p.discountPercent, startDate: p.startDate, endDate: p.endDate, active: !p.active, serviceIds: p.serviceIds ?? [],
       });
       setItems((list) => list.map((x) => (x.id === saved.id ? saved : x)));
       toast.success(saved.active ? `Đã bật mã ${p.code}` : `Đã tắt mã ${p.code}`);
@@ -147,7 +147,7 @@ export default function PromotionManagement() {
               <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">
                 <tr>
                   <th className="px-4 py-3">Mã</th>
-                  <th className="px-4 py-3">Loại giảm</th>
+                  <th className="px-4 py-3">Áp dụng</th>
                   <th className="px-4 py-3 text-right">Giá trị</th>
                   <th className="px-4 py-3">Thời hạn</th>
                   <th className="px-4 py-3">Trạng thái</th>
@@ -164,7 +164,9 @@ export default function PromotionManagement() {
                         <p className="font-mono font-semibold text-gray-900">{p.code}</p>
                         {p.title && <p className="max-w-[14rem] truncate text-xs text-gray-500">{p.title}</p>}
                       </td>
-                      <td className="px-4 py-3 text-gray-600">Phần trăm (%)</td>
+                      <td className="max-w-[14rem] px-4 py-3 text-xs text-gray-600">
+                        {p.serviceNames?.length ? <span title={p.serviceNames.join(', ')} className="line-clamp-2">{p.serviceNames.join(', ')}</span> : <span className="font-medium text-gray-800">Mọi gói</span>}
+                      </td>
                       <td className="px-4 py-3 text-right font-semibold text-blue-700">{Number(p.discountPercent)}%</td>
                       <td className="px-4 py-3 text-xs text-gray-500">
                         <p>{formatDateTime(p.startDate)}</p>

@@ -2,15 +2,17 @@ import { useState } from 'react';
 import { CheckCircle2, CreditCard, Loader2, MapPin, MessageSquareText, Truck, XCircle } from 'lucide-react';
 import { cancelOrder, redirectToVnpay } from '../../api/laundryApi';
 import { getErrorMessage } from '../../api/axiosClient';
-import { DELIVERY_LABELS, ORDER_STEPS } from '../../config/orders';
+import { DELIVERY_LABELS, orderSteps } from '../../config/orders';
 import { formatDateTime, formatVND } from '../../utils/format';
 import Modal from '../common/Modal';
 import { Alert, useToast } from '../common/Toast';
 import { OrderStatusBadge, PaymentStatusBadge } from './Badges';
 import ReviewForm from './ReviewForm';
 import SurchargePanel from './SurchargePanel';
+import DeliveryInfo from './DeliveryInfo';
 
-function ProgressTracker({ status, paymentStatus, refundedAt }) {
+function ProgressTracker({ order }) {
+  const { status, paymentStatus, refundedAt } = order;
   if (status === 'CANCELLED') {
     return (
       <Alert variant="error" title="Đơn hàng đã bị hủy">
@@ -22,11 +24,12 @@ function ProgressTracker({ status, paymentStatus, refundedAt }) {
       </Alert>
     );
   }
-  const current = ORDER_STEPS.indexOf(status);
-  const labels = { PENDING: 'Chờ xác nhận', PROCESSING: 'Đang xử lý', WASHING: 'Đang giặt', COMPLETED: 'Hoàn thành' };
+  const steps = orderSteps(order);
+  const current = steps.indexOf(status);
+  const labels = { PENDING: 'Chờ xác nhận', PROCESSING: 'Tiệm đang giặt', DELIVERING: 'Đang giao', COMPLETED: 'Hoàn thành' };
   return (
     <ol className="flex items-start">
-      {ORDER_STEPS.map((step, index) => {
+      {steps.map((step, index) => {
         const done = index <= current;
         return (
           <li key={step} className="relative flex flex-1 flex-col items-center text-center">
@@ -93,7 +96,7 @@ export default function OrderDetailModal({ order, onClose, onChanged }) {
           <span className="text-sm text-gray-500">Đặt lúc {formatDateTime(order.orderedAt)}</span>
         </div>
 
-        <ProgressTracker status={order.status} paymentStatus={order.paymentStatus} refundedAt={order.refundedAt} />
+        <ProgressTracker order={order} />
 
         {error && <Alert variant="error" onClose={() => setError('')}>{error}</Alert>}
 
@@ -102,7 +105,6 @@ export default function OrderDetailModal({ order, onClose, onChanged }) {
             <Truck className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
             <div>
               <p className="font-medium text-gray-900">{DELIVERY_LABELS[order.deliveryMethod] ?? order.deliveryMethod}</p>
-              {order.pickupAt && <p className="text-gray-500">Hẹn lấy: {formatDateTime(order.pickupAt)}</p>}
             </div>
           </div>
           <div className="flex gap-2">
@@ -123,7 +125,7 @@ export default function OrderDetailModal({ order, onClose, onChanged }) {
             <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">
               <tr>
                 <th className="px-3 py-2">Dịch vụ</th>
-                <th className="px-3 py-2 text-right">SL</th>
+                <th className="px-3 py-2 text-right">SL / kg</th>
                 <th className="hidden px-3 py-2 text-right sm:table-cell">Đơn giá</th>
                 <th className="px-3 py-2 text-right">Thành tiền</th>
               </tr>
@@ -131,8 +133,11 @@ export default function OrderDetailModal({ order, onClose, onChanged }) {
             <tbody className="divide-y divide-gray-100">
               {order.items.map((item) => (
                 <tr key={item.id}>
-                  <td className="px-3 py-2 text-gray-900">{item.serviceName}</td>
-                  <td className="px-3 py-2 text-right">{item.quantity} {item.unit}</td>
+                  <td className="px-3 py-2 text-gray-900">
+                    {item.serviceName}
+                    {Number(item.extraFee) > 0 && <span className="block text-xs text-amber-700">+ {formatVND(item.extraFee)} kg vượt gói</span>}
+                  </td>
+                  <td className="px-3 py-2 text-right">{item.declaredKg != null ? `${item.declaredKg} kg` : `${item.quantity} ${item.unit}`}</td>
                   <td className="hidden px-3 py-2 text-right text-gray-500 sm:table-cell">{formatVND(item.unitPrice)}</td>
                   <td className="px-3 py-2 text-right font-medium">{formatVND(item.lineTotal)}</td>
                 </tr>
@@ -150,6 +155,8 @@ export default function OrderDetailModal({ order, onClose, onChanged }) {
           <div className="flex justify-between border-t border-gray-200 pt-2 text-base font-bold"><dt>Tổng cộng</dt><dd className="text-blue-700">{formatVND(order.totalAmount)}</dd></div>
           {order.paidAt && <p className="text-right text-xs text-gray-400">Đã thanh toán lúc {formatDateTime(order.paidAt)}</p>}
         </dl>
+
+        <DeliveryInfo order={order} />
 
         <SurchargePanel order={order} onChanged={onChanged} />
 

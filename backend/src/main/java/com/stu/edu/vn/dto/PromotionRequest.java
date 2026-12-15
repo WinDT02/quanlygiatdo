@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /** Nội dung của POST /api/promotions và PUT /api/promotions/{id} (ADMIN). Ngày theo chuẩn ISO, ví dụ 2026-12-31T23:59:59. */
 public record PromotionRequest(
@@ -41,6 +42,10 @@ public record PromotionRequest(
         LocalDateTime endDate,
 
         /** Không bắt buộc, mặc định true khi tạo và giữ nguyên giá trị hiện tại khi cập nhật. */
-        Boolean active
+        Boolean active,
+
+        /** Các gói được áp dụng mã (id dịch vụ). Rỗng = mọi gói. Khi sửa: null = giữ nguyên danh sách hiện tại. */
+        @Size(max = 100, message = "Tối đa 100 gói")
+        List<Long> serviceIds
 ) {
 }
